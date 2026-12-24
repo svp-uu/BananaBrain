@@ -505,7 +505,7 @@ void MicroManager::apply_transport_orders()
 					}
 				}
 			}
-		} else if (state.command == TransportCommand::ReaverMicro) {
+				} else if (state.command == TransportCommand::ReaverMicro) {
 			if (transport_unit->getLoadedUnits().empty()) {
 				if (state.reaver_unit->exists()) {
 					if (transport_unit->getDistance(state.reaver_unit) <= 32 &&
@@ -520,7 +520,36 @@ void MicroManager::apply_transport_orders()
 					state.command = TransportCommand::Default;
 				}
 			} else {
-				if (check_terrain_collision(UnitTypes::Protoss_Reaver, transport_unit->getPosition()) &&
+				// [바나나수정 #5] 순수 1대4 이상에서 시즈 탱크 2대 이상 밀집 시 탱크 바로 머리 위에 리버 폭탄 드랍
+				bool is_ffa_game = (Broodwar->getGameType() == GameTypes::Free_For_All || Broodwar->getGameType() == GameTypes::Team_Free_For_All);
+				bool is_pure_1v4_plus = (Broodwar->allies().size() == 0 && !is_ffa_game && Broodwar->enemies().size() >= 4);
+				if (is_pure_1v4_plus && state.reaver_unit->exists() && state.reaver_unit->getScarabCount() > 0) {
+					std::vector<Unit> nearby_sieged_tanks;
+					for (Unit enemy : all_enemy_units_) {
+						if (enemy->getType() == UnitTypes::Terran_Siege_Tank_Siege_Mode &&
+							transport_unit->getDistance(enemy) <= 500) {
+							nearby_sieged_tanks.push_back(enemy);
+						}
+					}
+					if (nearby_sieged_tanks.size() >= 2) {
+						Unit closest_tank = smallest_priority(nearby_sieged_tanks, [transport_unit](Unit u) {
+							return transport_unit->getDistance(u);
+						});
+						if (closest_tank != nullptr) {
+							if (transport_unit->getDistance(closest_tank) <= 64 &&
+								check_terrain_collision(UnitTypes::Protoss_Reaver, transport_unit->getPosition())) {
+								Unit first_loaded_unit = *(transport_unit->getLoadedUnits().begin());
+								transport_unit->unload(first_loaded_unit);
+							} else {
+								unit_move(transport_unit, closest_tank->getPosition());
+							}
+							order_issued = true;
+						}
+					}
+				}
+
+				if (!order_issued &&
+					check_terrain_collision(UnitTypes::Protoss_Reaver, transport_unit->getPosition()) &&
 					((state.reaver_unit->getScarabCount() > 0 && reaver_in_shuttle_can_attack(transport_unit)) ||
 					 contains(drop_reaver_to_build_scarab_, state.reaver_unit))) {
 					Unit first_loaded_unit = *(transport_unit->getLoadedUnits().begin());
@@ -820,7 +849,7 @@ void MicroManager::apply_combat_unit_orders()
 			continue;
 		}
 		
-				if (move_towards_repairer(combat_unit)) {
+								if (move_towards_repairer(combat_unit)) {
 			continue;
 		}
 		
@@ -828,18 +857,33 @@ void MicroManager::apply_combat_unit_orders()
 		Position target_position = combat_state.target_position();
 		Position stage_position = combat_state.stage_position();
 
+		// [바나나수정 #4] 순수 1대4 이상에서 이미 출격한 부대와 무관하게 새로 모인 대기 병력이 10마리 차야 출격 허가
 		bool is_ffa_game = (Broodwar->getGameType() == GameTypes::Free_For_All || Broodwar->getGameType() == GameTypes::Team_Free_For_All);
 		bool is_pure_1v4_plus = (Broodwar->allies().size() == 0 && !is_ffa_game && Broodwar->enemies().size() >= 4);
-		if (is_pure_1v4_plus && target_position.isValid() && stage_position.isValid() &&
-			combat_unit->getPosition().getDistance(stage_position) < 900.0) {
-			int home_units = 0;
-			for (Unit u : extended_combat_units_) {
-				if (u->exists() && u->getPosition().getDistance(stage_position) < 900.0) {
-					home_units++;
+		if (is_pure_1v4_plus && target_position.isValid() && stage_position.isValid()) {
+			static std::set<Unit> released_for_attack;
+			for (auto it = released_for_attack.begin(); it != released_for_attack.end(); ) {
+				if (!(*it)->exists() || (*it)->getPlayer() != Broodwar->self()) {
+					it = released_for_attack.erase(it);
+				} else {
+					++it;
 				}
 			}
-			if (home_units < 10) {
+			std::vector<Unit> waiting_units;
+			for (Unit u : extended_combat_units_) {
+				if (u->exists() && released_for_attack.count(u) == 0) {
+					waiting_units.push_back(u);
+				}
+			}
+			if (waiting_units.size() >= 10) {
+				for (Unit u : waiting_units) {
+					released_for_attack.insert(u);
+				}
+			}
+			if (released_for_attack.count(combat_unit) == 0) {
 				target_position = Positions::None;
+				running_by_.erase(combat_unit);
+				desperados_.erase(combat_unit);
 			}
 		}
 		
