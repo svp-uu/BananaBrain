@@ -888,6 +888,14 @@ void Strategy::frame()
 	type_specific_stage_.clear();
 	
 	frame_inner();
+
+	// [바나나수정 #7] 순수 1대4 이상에서 후반 병력 인구수 확보를 위해 일꾼(프로브) 최대 70기 제한
+	bool is_ffa_game = (Broodwar->getGameType() == GameTypes::Free_For_All || Broodwar->getGameType() == GameTypes::Team_Free_For_All);
+	bool is_pure_1v4_plus = (Broodwar->allies().size() == 0 && !is_ffa_game && Broodwar->enemies().size() >= 4);
+	if (is_pure_1v4_plus &&
+		training_manager.unit_count_including_uncompleted(Broodwar->self()->getRace().getWorker()) >= 70) {
+		training_manager.set_worker_cut(true);
+	}
 	
 	apply_stage_positions();
 	update_maxed_out();
