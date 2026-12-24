@@ -505,7 +505,7 @@ void MicroManager::apply_transport_orders()
 					}
 				}
 			}
-				} else if (state.command == TransportCommand::ReaverMicro) {
+								} else if (state.command == TransportCommand::ReaverMicro) {
 			if (transport_unit->getLoadedUnits().empty()) {
 				if (state.reaver_unit->exists()) {
 					if (transport_unit->getDistance(state.reaver_unit) <= 32 &&
@@ -520,14 +520,14 @@ void MicroManager::apply_transport_orders()
 					state.command = TransportCommand::Default;
 				}
 			} else {
-				// [바나나수정 #5] 순수 1대4 이상에서 시즈 탱크 2대 이상 밀집 시 탱크 바로 머리 위에 리버 폭탄 드랍
+				// [바나나수정 #6] 순수 1대4 이상에서 시즈 탱크 2대 이상 밀집 시 지형충돌 무시하고 탱크 머리 위에 즉시 리버 폭탄 드랍
 				bool is_ffa_game = (Broodwar->getGameType() == GameTypes::Free_For_All || Broodwar->getGameType() == GameTypes::Team_Free_For_All);
 				bool is_pure_1v4_plus = (Broodwar->allies().size() == 0 && !is_ffa_game && Broodwar->enemies().size() >= 4);
 				if (is_pure_1v4_plus && state.reaver_unit->exists() && state.reaver_unit->getScarabCount() > 0) {
 					std::vector<Unit> nearby_sieged_tanks;
 					for (Unit enemy : all_enemy_units_) {
-						if (enemy->getType() == UnitTypes::Terran_Siege_Tank_Siege_Mode &&
-							transport_unit->getDistance(enemy) <= 500) {
+						if (is_siege_tank(enemy->getType()) &&
+							transport_unit->getDistance(enemy) <= 650) {
 							nearby_sieged_tanks.push_back(enemy);
 						}
 					}
@@ -536,8 +536,7 @@ void MicroManager::apply_transport_orders()
 							return transport_unit->getDistance(u);
 						});
 						if (closest_tank != nullptr) {
-							if (transport_unit->getDistance(closest_tank) <= 64 &&
-								check_terrain_collision(UnitTypes::Protoss_Reaver, transport_unit->getPosition())) {
+							if (transport_unit->getDistance(closest_tank) <= 96) {
 								Unit first_loaded_unit = *(transport_unit->getLoadedUnits().begin());
 								transport_unit->unload(first_loaded_unit);
 							} else {
