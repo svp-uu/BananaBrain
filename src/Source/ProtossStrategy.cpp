@@ -2819,9 +2819,11 @@ void ProtossStrategy::opening_PvX_1012Gate()
 	if (supply >= 15) building_manager.set_requested_building_count_at_least(UnitTypes::Protoss_Pylon, 2);
 	if (supply >= 17) opening_build_units(UnitTypes::Protoss_Zealot, 3);
 	if (supply >= 21) building_manager.set_requested_building_count_at_least(UnitTypes::Protoss_Pylon, 3);
-	if (building_manager.building_count_including_warping(UnitTypes::Protoss_Gateway) >= 2 &&
+		if (building_manager.building_count_including_warping(UnitTypes::Protoss_Gateway) >= 2 &&
 		building_manager.building_count_including_warping(UnitTypes::Protoss_Pylon) >= 3) {
-		attack_minimum_ = 2 * 8;
+		bool is_ffa_game = (Broodwar->getGameType() == GameTypes::Free_For_All || Broodwar->getGameType() == GameTypes::Team_Free_For_All);
+		bool is_pure_1v4_plus = (Broodwar->allies().size() == 0 && !is_ffa_game && Broodwar->enemies().size() >= 4);
+		attack_minimum_ = is_pure_1v4_plus ? (2 * 20) : (2 * 8);
 		building_placement_manager.clear_specific_positions();
 		mode_ = Mode::Main;
 	}
@@ -3747,6 +3749,11 @@ void ProtossStrategy::mode_reactive_fast_expand()
 
 void ProtossStrategy::mode_main()
 {
+	bool is_ffa_game = (Broodwar->getGameType() == GameTypes::Free_For_All || Broodwar->getGameType() == GameTypes::Team_Free_For_All);
+	if (Broodwar->allies().size() == 0 && !is_ffa_game && Broodwar->enemies().size() >= 4) {
+		if (attack_minimum_ < 2 * 20) attack_minimum_ = 2 * 20;
+	}
+
 	bool defending_rush = is_defending_rush();
 	bool more_anti_air = need_more_anti_air();
 	bool contained = is_contained();
