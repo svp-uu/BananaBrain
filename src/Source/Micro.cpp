@@ -520,7 +520,7 @@ void MicroManager::apply_transport_orders()
 					state.command = TransportCommand::Default;
 				}
 			} else {
-				// [바나나수정 #6] 순수 1대4 이상에서 시즈 탱크 2대 이상 밀집 시 지형충돌 무시하고 탱크 머리 위에 즉시 리버 폭탄 드랍
+								// [바나나수정 #8] 순수 1대4 이상에서 시즈 탱크 2대 이상 밀집 시 탱크 정중앙 바로 위(40 이내)까지 파고들어 즉시 리버 폭탄 드랍
 				bool is_ffa_game = (Broodwar->getGameType() == GameTypes::Free_For_All || Broodwar->getGameType() == GameTypes::Team_Free_For_All);
 				bool is_pure_1v4_plus = (Broodwar->allies().size() == 0 && !is_ffa_game && Broodwar->enemies().size() >= 4);
 				if (is_pure_1v4_plus && state.reaver_unit->exists() && state.reaver_unit->getScarabCount() > 0) {
@@ -536,7 +536,7 @@ void MicroManager::apply_transport_orders()
 							return transport_unit->getDistance(u);
 						});
 						if (closest_tank != nullptr) {
-							if (transport_unit->getDistance(closest_tank) <= 96) {
+							if (transport_unit->getDistance(closest_tank) <= 40) {
 								Unit first_loaded_unit = *(transport_unit->getLoadedUnits().begin());
 								transport_unit->unload(first_loaded_unit);
 							} else {
