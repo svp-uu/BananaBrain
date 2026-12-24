@@ -1,0 +1,90 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" ToolsVersion="15.0" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <PropertyGroup>
+    <PreferredToolArchitecture>x64</PreferredToolArchitecture>
+  </PropertyGroup>
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Release|Win32">
+      <Configuration>Release</Configuration>
+      <Platform>Win32</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <ItemGroup>
+    <ClInclude Include="include\area.h" />
+    <ClInclude Include="include\base.h" />
+    <ClInclude Include="include\BaseFinder.h" />
+    <ClInclude Include="include\bwapiExt.h" />
+    <ClInclude Include="include\bwem.h" />
+    <ClInclude Include="include\cp.h" />
+    <ClInclude Include="include\defs.h" />
+    <ClInclude Include="include\graph.h" />
+    <ClInclude Include="include\gridMap.h" />
+    <ClInclude Include="include\map.h" />
+    <ClInclude Include="include\mapDrawer.h" />
+    <ClInclude Include="include\mapImpl.h" />
+    <ClInclude Include="include\mapPrinter.h" />
+    <ClInclude Include="include\neutral.h" />
+    <ClInclude Include="include\tiles.h" />
+    <ClInclude Include="include\utils.h" />
+  </ItemGroup>
+  <ItemGroup>
+    <ClCompile Include="src\area.cpp" />
+    <ClCompile Include="src\base.cpp" />
+    <ClCompile Include="src\BaseFinder.cpp" />
+    <ClCompile Include="src\bwapiExt.cpp" />
+    <ClCompile Include="src\bwem.cpp" />
+    <ClCompile Include="src\cp.cpp" />
+    <ClCompile Include="src\graph.cpp" />
+    <ClCompile Include="src\gridMap.cpp" />
+    <ClCompile Include="src\map.cpp" />
+    <ClCompile Include="src\mapDrawer.cpp" />
+    <ClCompile Include="src\mapImpl.cpp" />
+    <ClCompile Include="src\mapPrinter.cpp" />
+    <ClCompile Include="src\neutral.cpp" />
+    <ClCompile Include="src\tiles.cpp" />
+    <ClCompile Include="src\utils.cpp" />
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>15.0</VCProjectVersion>
+    <ProjectGuid>{EE73B286-B35D-4387-9EEA-5B8C5192D068}</ProjectGuid>
+    <RootNamespace>BWEM</RootNamespace>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'" Label="Configuration">
+    <ConfigurationType>StaticLibrary</ConfigurationType>
+    <UseDebugLibraries>false</UseDebugLibraries>
+    <PlatformToolset>v143</PlatformToolset>
+    <WholeProgramOptimization>true</WholeProgramOptimization>
+    <CharacterSet>MultiByte</CharacterSet>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings">
+  </ImportGroup>
+  <ImportGroup Label="Shared">
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|Win32'">
+    <ClCompile>
+      <WarningLevel>Level3</WarningLevel>
+      <Optimization>MaxSpeed</Optimization>
+      <FunctionLevelLinking>true</FunctionLevelLinking>
+      <IntrinsicFunctions>true</IntrinsicFunctions>
+	  <MultiProcessorCompilation>true</MultiProcessorCompilation>
+	  <AdditionalOptions>/Zc:threadSafeInit- %(AdditionalOptions)</AdditionalOptions>
+      <SDLCheck>true</SDLCheck>
+      <ConformanceMode>true</ConformanceMode>
+      <AdditionalIncludeDirectories>include;../BWAPILIB/include;%(AdditionalIncludeDirectories)</AdditionalIncludeDirectories>
+      <LanguageStandard>stdcpp17</LanguageStandard>
+    </ClCompile>
+    <Link>
+      <EnableCOMDATFolding>true</EnableCOMDATFolding>
+      <OptimizeReferences>true</OptimizeReferences>
+    </Link>
+  </ItemDefinitionGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets">
+  </ImportGroup>
+</Project>
