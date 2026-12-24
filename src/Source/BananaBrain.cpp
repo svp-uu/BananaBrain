@@ -61,6 +61,7 @@ void BananaBrain::onStart()
 			room_grid.init();
 			worker_manager.init_optimal_mining_data();
 			combat_estimation.set_is_ffa(is_ffa_);
+			Broodwar->setLocalSpeed(15);
 			initialized_ = true;
 		}
 	}
