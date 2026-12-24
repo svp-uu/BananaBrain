@@ -893,7 +893,7 @@ void Strategy::frame()
 	bool is_ffa_game = (Broodwar->getGameType() == GameTypes::Free_For_All || Broodwar->getGameType() == GameTypes::Team_Free_For_All);
 	bool is_pure_1v4_plus = (Broodwar->allies().size() == 0 && !is_ffa_game && Broodwar->enemies().size() >= 4);
 	if (is_pure_1v4_plus &&
-		training_manager.unit_count_including_uncompleted(Broodwar->self()->getRace().getWorker()) >= 70) {
+		training_manager.unit_count(Broodwar->self()->getRace().getWorker()) >= 70) {
 		training_manager.set_worker_cut(true);
 	}
 	
@@ -901,3 +901,4 @@ void Strategy::frame()
 	update_maxed_out();
 	attack_enemy();
 }
+
