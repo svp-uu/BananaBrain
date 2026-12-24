@@ -1,0 +1,44 @@
+name: Build BananaBrain
+
+on:
+  push:
+    branches: [ main ]
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Extract src.zip if exists
+        run: |
+          if (Test-Path "src.zip") {
+            Expand-Archive -Path "src.zip" -DestinationPath "." -Force
+            Remove-Item "src.zip" -Force
+            Get-ChildItem -Recurse -Force -Filter ".DS_Store" | Remove-Item -Force
+            git config user.name "github-actions"
+            git config user.email "github-actions@github.com"
+            git add .
+            git commit -m "Extract source files"
+            git push
+          }
+        shell: powershell
+
+      - name: Setup MSBuild
+        uses: microsoft/setup-msbuild@v2
+
+      - name: Build
+        run: |
+          $proj = Get-ChildItem -Recurse -Filter "BananaBrain.vcxproj" | Select-Object -First 1
+          msbuild $proj.FullName /p:Configuration=Release /p:Platform=Win32 /p:WindowsTargetPlatformVersion=10.0
+        shell: powershell
+
+      - name: Upload DLL
+        uses: actions/upload-artifact@v4
+        with:
+          name: BananaBrain-DLL
+          path: "**/Release/*.dll"
