@@ -820,13 +820,28 @@ void MicroManager::apply_combat_unit_orders()
 			continue;
 		}
 		
-		if (move_towards_repairer(combat_unit)) {
+				if (move_towards_repairer(combat_unit)) {
 			continue;
 		}
 		
 		CombatState& combat_state = combat_state_.at(combat_unit);
 		Position target_position = combat_state.target_position();
 		Position stage_position = combat_state.stage_position();
+
+		bool is_ffa_game = (Broodwar->getGameType() == GameTypes::Free_For_All || Broodwar->getGameType() == GameTypes::Team_Free_For_All);
+		bool is_pure_1v4_plus = (Broodwar->allies().size() == 0 && !is_ffa_game && Broodwar->enemies().size() >= 4);
+		if (is_pure_1v4_plus && target_position.isValid() && stage_position.isValid() &&
+			combat_unit->getPosition().getDistance(stage_position) < 900.0) {
+			int home_units = 0;
+			for (Unit u : extended_combat_units_) {
+				if (u->exists() && u->getPosition().getDistance(stage_position) < 900.0) {
+					home_units++;
+				}
+			}
+			if (home_units < 10) {
+				target_position = Positions::None;
+			}
+		}
 		
 		Unit selected_enemy_unit = nullptr;
 		bool enable_advance = true;
