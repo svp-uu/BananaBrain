@@ -992,19 +992,19 @@ void MicroManager::apply_combat_unit_orders()
 			}
 		}
 		
-						// [바나나수정 #17] 순수 1대4 이상에서 지뢰 보유 벌처가 방어선(stage_position 반경 450) 내에 있으면 즉시 지뢰 매설
+				// [바나나수정 #22-1] 순수 1대4 이상에서 지뢰 보유 벌처가 전방 방어선(stage_position 반경 600) 내에 있으면 여유 간격(40)으로 즉시 지뢰 매설
 		if (is_pure_1v4_plus &&
 			unit_type == UnitTypes::Terran_Vulture &&
 			combat_unit->getSpiderMineCount() > 0 &&
 			Broodwar->self()->hasResearched(TechTypes::Spider_Mines) &&
 			stage_position.isValid() &&
-			combat_unit->getDistance(stage_position) <= 450 &&
-			mine_placement_check.allow_mine_at(combat_unit->getPosition(), 24)) {
+			combat_unit->getDistance(stage_position) <= 600 &&
+			mine_placement_check.allow_mine_at(combat_unit->getPosition(), 40)) {
 			mine(combat_unit, combat_unit->getPosition());
 			continue;
 		}
 
-		// [바나나수정 #21] 평소엔 지뢰 매설 유지, 적이 지뢰밭(반경 280)에 접근했을 때만 스플래시 반경(160) 밖으로 일시 후퇴 후 폭발 뒤 반격
+		// [바나나수정 #22-2] 적이 지뢰밭(반경 380)에 접근하면 벌처는 스플래시 완전 안전거리(220) 밖으로 먼저 후퇴 후 폭발 뒤 반격
 		if (is_pure_1v4_plus &&
 			unit_type == UnitTypes::Terran_Vulture &&
 			Broodwar->self()->getStartLocation().isValid()) {
@@ -1013,9 +1013,9 @@ void MicroManager::apply_combat_unit_orders()
 				if (!m->exists() || m->getType() != UnitTypes::Terran_Vulture_Spider_Mine) {
 					continue;
 				}
-				if (combat_unit->getDistance(m) <= 160) {
+				if (combat_unit->getDistance(m) <= 220) {
 					for (Unit e : Broodwar->enemy()->getUnits()) {
-						if (e->exists() && !e->getType().isBuilding() && e->getDistance(m) <= 280) {
+						if (e->exists() && !e->getType().isBuilding() && e->getDistance(m) <= 380) {
 							danger_mine_explosion = true;
 							break;
 						}
@@ -1031,7 +1031,6 @@ void MicroManager::apply_combat_unit_orders()
 				continue;
 			}
 		}
-
 
 		Position saved_defense_position = Positions::None;
 		int saved_defense_frame_limit = -1;
