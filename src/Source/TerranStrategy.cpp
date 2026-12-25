@@ -2198,18 +2198,22 @@ void TerranStrategy::opening_TvU_1fact()
 			building_placement_manager.clear_specific_positions_for_type(UnitTypes::Terran_Bunker);
 		}
 
-		int supply = opening_supply_count();
+				int supply = opening_supply_count();
 		if (supply >= 9) {
 			building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Supply_Depot, 1);
 		}
-		if (supply >= 11) {
+		// [바나나수정 #25] 극초반 빠른 투배럭(배럭 2기) 동시 착공 + 첫 배럭 완공 전 리파이너리 지연으로 마린·벙커 우선 확보
+		if (supply >= 10) {
 			building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Barracks, 1);
 		}
-		if (supply >= 12) {
-			building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Refinery, 1);
+		if (supply >= 11) {
+			building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Barracks, 2);
 		}
 		if (supply >= 13) {
 			building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Supply_Depot, 2);
+		}
+		if (supply >= 15 && building_manager.building_exists(UnitTypes::Terran_Barracks)) {
+			building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Refinery, 1);
 		}
 
 		if (building_manager.building_exists(UnitTypes::Terran_Barracks)) {
