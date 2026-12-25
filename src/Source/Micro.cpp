@@ -874,7 +874,7 @@ void MicroManager::apply_combat_unit_orders()
 					waiting_units.push_back(u);
 				}
 			}
-			if (waiting_units.size() >= 10) {
+			if (waiting_units.size() >= 5) {
 				for (Unit u : waiting_units) {
 					released_for_attack.insert(u);
 				}
