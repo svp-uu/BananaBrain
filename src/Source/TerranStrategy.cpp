@@ -2180,11 +2180,24 @@ void TerranStrategy::opening_TvP_101010fd()
 
 void TerranStrategy::opening_TvU_1fact()
 {
-	// [바나나수정 #19] 순수 1대4 이상 테란 무벙커 + 마린 2기 + 초고속 3팩토리 벌처 20기 & 즉시 벌처 생산 우선
+	// [바나나수정 #23] 순수 1대4 이상 테란 입구 벙커 2개 + 배럭 2개(마린 15 & 메딕 5 비율 동시 생산) + 여유 자원으로 팩토리 2기(벌처 15기 & 지뢰) 병행
 	bool is_ffa_game_t = (Broodwar->getGameType() == GameTypes::Free_For_All || Broodwar->getGameType() == GameTypes::Team_Free_For_All);
 	bool is_pure_1v4_plus_t = (Broodwar->allies().size() == 0 && !is_ffa_game_t && Broodwar->enemies().size() >= 4);
 	if (is_pure_1v4_plus_t) {
 		attacking_ = false;
+		if (opening_bunker_location_ == TilePositions::Unknown) {
+			opening_bunker_location_ = building_placement_manager.calculate_bunker_near_choke_position();
+			if (!opening_bunker_location_.isValid()) {
+				opening_bunker_location_ = building_placement_manager.calculate_bunker_near_mineral_line_position();
+			}
+			if (!opening_bunker_location_.isValid()) {
+				building_placement_manager.clear_specific_positions_for_type(UnitTypes::Terran_Bunker);
+			}
+		}
+		if (building_manager.building_count_including_planned(UnitTypes::Terran_Bunker) >= 1) {
+			building_placement_manager.clear_specific_positions_for_type(UnitTypes::Terran_Bunker);
+		}
+
 		int supply = opening_supply_count();
 		if (supply >= 9) {
 			building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Supply_Depot, 1);
@@ -2198,41 +2211,60 @@ void TerranStrategy::opening_TvU_1fact()
 		if (supply >= 13) {
 			building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Supply_Depot, 2);
 		}
+
 		if (building_manager.building_exists(UnitTypes::Terran_Barracks)) {
-			if (training_manager.unit_count(UnitTypes::Terran_Marine) < 2) {
+			building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Barracks, 2);
+			building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Bunker, 2);
+			building_manager.set_automatic_supply(true);
+
+			if (building_manager.building_exists(UnitTypes::Terran_Refinery)) {
+				building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Academy, 1);
+			}
+
+			int marine_count = training_manager.unit_count(UnitTypes::Terran_Marine);
+			int medic_count = training_manager.unit_count(UnitTypes::Terran_Medic);
+			bool has_academy = building_manager.building_exists(UnitTypes::Terran_Academy);
+
+			// 아카데미 완성 즉시 마린 15기 + 메딕 5기를 비율(0.75 : 0.25)로 처음부터 동시 생산
+			training_manager.barracks_train_distribution().clear();
+			if (marine_count < 15 && medic_count < 5 && has_academy) {
+				training_manager.barracks_train_distribution().set(UnitTypes::Terran_Marine, 0.75);
+				training_manager.barracks_train_distribution().set(UnitTypes::Terran_Medic, 0.25);
+			}
+			else if (marine_count < 15) {
 				training_manager.barracks_train_distribution().set(UnitTypes::Terran_Marine, 1.0);
 			}
-			// 배럭 완공 즉시 팩토리 1기 착공 + 자원 남으면 3팩토리까지 동시 착공
-			building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Factory, 1);
-			if (Broodwar->self()->minerals() >= 250) {
-				building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Factory, 2);
+			else if (medic_count < 5 && has_academy) {
+				training_manager.barracks_train_distribution().set(UnitTypes::Terran_Medic, 1.0);
 			}
-			if (Broodwar->self()->minerals() >= 350) {
-				building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Factory, 3);
+
+			// 마린·메딕 생산 도중이라도 배럭 2기·아카데미 착공 후 자원 여유가 있으면 팩토리 2기 동시 착공
+			if (building_manager.building_count_including_planned(UnitTypes::Terran_Barracks) >= 2 &&
+				building_manager.building_count_including_planned(UnitTypes::Terran_Academy) >= 1) {
+				if (Broodwar->self()->minerals() >= 250) {
+					building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Factory, 1);
+				}
+				if (Broodwar->self()->minerals() >= 350) {
+					building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Factory, 2);
+				}
 			}
 		}
+
+		int vulture_count = training_manager.unit_count(UnitTypes::Terran_Vulture);
+		bool has_mines = Broodwar->self()->hasResearched(TechTypes::Spider_Mines);
+
 		if (building_manager.building_exists(UnitTypes::Terran_Factory)) {
-			int vulture_count = training_manager.unit_count(UnitTypes::Terran_Vulture);
-			bool has_mines = Broodwar->self()->hasResearched(TechTypes::Spider_Mines);
-
-			// 팩토리 완성 즉시 첫 벌처부터 최우선 생산
-			if (vulture_count < 20 || !has_mines) {
-				training_manager.factory_train_distribution().set(UnitTypes::Terran_Vulture, 1.0);
-			}
-
-			// 첫 벌처가 나온 뒤 서플라이·3팩토리·머신샵 및 지뢰 연구 진행
-			if (vulture_count >= 1) {
-				building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Supply_Depot, 3);
-				building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Factory, 3);
-				building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Machine_Shop, 1);
-				building_manager.set_automatic_supply(true);
-			}
+			building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Factory, 2);
+			building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Machine_Shop, 1);
 
 			if (building_manager.building_exists(UnitTypes::Terran_Machine_Shop) && !has_mines) {
 				building_manager.request_research(TechTypes::Spider_Mines);
 			}
 
-			if (vulture_count >= 20 && has_mines) {
+			if (vulture_count < 15 || !has_mines) {
+				training_manager.factory_train_distribution().set(UnitTypes::Terran_Vulture, 1.0);
+			}
+			else {
 				building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Machine_Shop, 2);
 				if (building_manager.building_exists(UnitTypes::Terran_Machine_Shop)) {
 					training_manager.factory_train_distribution().set(UnitTypes::Terran_Siege_Tank_Tank_Mode, 1.0);
@@ -2240,7 +2272,11 @@ void TerranStrategy::opening_TvU_1fact()
 				}
 			}
 		}
-		if (tank_count() >= 2 && Broodwar->self()->hasResearched(TechTypes::Tank_Siege_Mode)) {
+
+		int marine_now = training_manager.unit_count(UnitTypes::Terran_Marine);
+		int medic_now = training_manager.unit_count(UnitTypes::Terran_Medic);
+		if (marine_now >= 15 && medic_now >= 5 && vulture_count >= 15 && has_mines &&
+			tank_count() >= 2 && Broodwar->self()->hasResearched(TechTypes::Tank_Siege_Mode)) {
 			building_placement_manager.clear_specific_positions();
 			mode_ = Mode::MainMech;
 		}
