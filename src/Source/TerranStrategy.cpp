@@ -2216,9 +2216,10 @@ void TerranStrategy::opening_TvU_1fact()
 			building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Refinery, 1);
 		}
 
-		if (building_manager.building_exists(UnitTypes::Terran_Barracks)) {
+				if (building_manager.building_exists(UnitTypes::Terran_Barracks)) {
 			building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Barracks, 2);
-			building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Bunker, 2);
+			// [바나나수정 #28] 본진 안쪽 비효율적인 두 번째 벙커를 제거하고 입구 벙커 1개만 유지하여 미네랄 100 절약
+			building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Bunker, 1);
 			building_manager.set_automatic_supply(true);
 
 			if (building_manager.building_exists(UnitTypes::Terran_Refinery)) {
