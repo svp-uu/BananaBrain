@@ -2202,12 +2202,15 @@ void TerranStrategy::opening_TvU_1fact()
 		if (supply >= 9) {
 			building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Supply_Depot, 1);
 		}
-		// [바나나수정 #25] 극초반 빠른 투배럭(배럭 2기) 동시 착공 + 첫 배럭 완공 전 리파이너리 지연으로 마린·벙커 우선 확보
+				// [바나나수정 #29-1] 극초반 3배럭 동시 착공 + 입구 벙커 1개 + 마린 24 & 메딕 6(총 30마리) 비율 동시 생산 + 여유 자원으로 팩토리 2기 병행
 		if (supply >= 10) {
 			building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Barracks, 1);
 		}
 		if (supply >= 11) {
 			building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Barracks, 2);
+		}
+		if (supply >= 12) {
+			building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Barracks, 3);
 		}
 		if (supply >= 13) {
 			building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Supply_Depot, 2);
@@ -2216,9 +2219,8 @@ void TerranStrategy::opening_TvU_1fact()
 			building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Refinery, 1);
 		}
 
-				if (building_manager.building_exists(UnitTypes::Terran_Barracks)) {
-			building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Barracks, 2);
-			// [바나나수정 #28] 본진 안쪽 비효율적인 두 번째 벙커를 제거하고 입구 벙커 1개만 유지하여 미네랄 100 절약
+		if (building_manager.building_exists(UnitTypes::Terran_Barracks)) {
+			building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Barracks, 3);
 			building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Bunker, 1);
 			building_manager.set_automatic_supply(true);
 
@@ -2230,21 +2232,21 @@ void TerranStrategy::opening_TvU_1fact()
 			int medic_count = training_manager.unit_count(UnitTypes::Terran_Medic);
 			bool has_academy = building_manager.building_exists(UnitTypes::Terran_Academy);
 
-			// 아카데미 완성 즉시 마린 15기 + 메딕 5기를 비율(0.75 : 0.25)로 처음부터 동시 생산
+			// 아카데미 완성 즉시 마린 24기 + 메딕 6기(총 30마리)를 0.8 : 0.2 비율로 처음부터 동시 생산
 			training_manager.barracks_train_distribution().clear();
-			if (marine_count < 15 && medic_count < 5 && has_academy) {
-				training_manager.barracks_train_distribution().set(UnitTypes::Terran_Marine, 0.75);
-				training_manager.barracks_train_distribution().set(UnitTypes::Terran_Medic, 0.25);
+			if (marine_count < 24 && medic_count < 6 && has_academy) {
+				training_manager.barracks_train_distribution().set(UnitTypes::Terran_Marine, 0.8);
+				training_manager.barracks_train_distribution().set(UnitTypes::Terran_Medic, 0.2);
 			}
-			else if (marine_count < 15) {
+			else if (marine_count < 24) {
 				training_manager.barracks_train_distribution().set(UnitTypes::Terran_Marine, 1.0);
 			}
-			else if (medic_count < 5 && has_academy) {
+			else if (medic_count < 6 && has_academy) {
 				training_manager.barracks_train_distribution().set(UnitTypes::Terran_Medic, 1.0);
 			}
 
-			// 마린·메딕 생산 도중이라도 배럭 2기·아카데미 착공 후 자원 여유가 있으면 팩토리 2기 동시 착공
-			if (building_manager.building_count_including_planned(UnitTypes::Terran_Barracks) >= 2 &&
+			// 마린·메딕 30마리 생산 도중이라도 3배럭·아카데미 착공 후 자원 여유가 있으면 팩토리 2기 동시 착공
+			if (building_manager.building_count_including_planned(UnitTypes::Terran_Barracks) >= 3 &&
 				building_manager.building_count_including_planned(UnitTypes::Terran_Academy) >= 1) {
 				if (Broodwar->self()->minerals() >= 250) {
 					building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Factory, 1);
@@ -2280,11 +2282,12 @@ void TerranStrategy::opening_TvU_1fact()
 
 		int marine_now = training_manager.unit_count(UnitTypes::Terran_Marine);
 		int medic_now = training_manager.unit_count(UnitTypes::Terran_Medic);
-		if (marine_now >= 15 && medic_now >= 5 && vulture_count >= 15 && has_mines &&
+		if (marine_now >= 24 && medic_now >= 6 && vulture_count >= 15 && has_mines &&
 			tank_count() >= 2 && Broodwar->self()->hasResearched(TechTypes::Tank_Siege_Mode)) {
 			building_placement_manager.clear_specific_positions();
 			mode_ = Mode::MainMech;
 		}
+
 		return;
 	}
 
@@ -3903,15 +3906,29 @@ void TerranStrategy::update_mech_train_distributions()
 		}
 	}
 	
-	bool vulture_available = building_manager.building_exists(UnitTypes::Terran_Factory);
+		bool vulture_available = building_manager.building_exists(UnitTypes::Terran_Factory);
 	bool siege_tank_available = vulture_available && building_manager.building_exists(UnitTypes::Terran_Machine_Shop);
 	bool goliath_available = vulture_available && building_manager.building_exists(UnitTypes::Terran_Armory);
+
+	// [바나나수정 #29-2] 순수 1대4 이상 메카닉 체제에서는 아머리 즉시 건설 후 시즈 탱크 3기당 골리앗 1기(3:1) 비율 유지
+	bool is_ffa_game_mech = (Broodwar->getGameType() == GameTypes::Free_For_All || Broodwar->getGameType() == GameTypes::Team_Free_For_All);
+	bool is_pure_1v4_plus_mech = (Broodwar->allies().size() == 0 && !is_ffa_game_mech && Broodwar->enemies().size() >= 4);
+	if (is_pure_1v4_plus_mech && building_manager.building_count(UnitTypes::Terran_Factory) >= 2) {
+		building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Armory, 1);
+	}
 	
 	bool more_anti_air = need_more_anti_air();
 	bool siege_tank;
 	bool goliath;
-	
-	if (opponent_model.enemy_race() != Races::Zerg ||
+
+	if (is_pure_1v4_plus_mech) {
+		int goliath_count = training_manager.unit_count(UnitTypes::Terran_Goliath);
+		int current_tanks = tank_count();
+		bool need_goliath_ratio = (goliath_count * 3 < current_tanks) || more_anti_air;
+		siege_tank = siege_tank_available && (!more_anti_air || !goliath_available);
+		goliath = goliath_available && need_goliath_ratio;
+	}
+	else if (opponent_model.enemy_race() != Races::Zerg ||
 		(siege_tank_available && need_additional_tanks_to_counter_lurkers())) {
 		siege_tank = siege_tank_available && (!more_anti_air || !goliath_available);
 		goliath = goliath_available && more_anti_air;
