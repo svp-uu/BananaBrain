@@ -2496,7 +2496,7 @@ void ZergStrategy::opening_ZvP_6hatch()
 
 void ZergStrategy::opening_ZvU_9poolspeed()
 {
-	// [바나나수정 #33-1] 순수 1대4 이상 저그: 일꾼은 계속 생산 + 돈(300) 되면 2번째 해처리 최우선 건설 -> 스포닝 풀 -> 입구 성큰 6기·저글링 12기·럴커 8기 철벽 방어 & 6해처리 번식
+	// [바나나수정 #35-1] 순수 1대4 이상 저그: 입구 성큰 3개 고정 + 드론 늘리면서 저글링 50기 생산 + 본진 매크로 해처리 8기까지 연속 증설
 	bool is_ffa_game_z = (Broodwar->getGameType() == GameTypes::Free_For_All || Broodwar->getGameType() == GameTypes::Team_Free_For_All);
 	bool is_pure_1v4_plus_z = (Broodwar->allies().size() == 0 && !is_ffa_game_z && Broodwar->enemies().size() >= 4);
 	if (is_pure_1v4_plus_z) {
@@ -2505,6 +2505,7 @@ void ZergStrategy::opening_ZvU_9poolspeed()
 
 		int supply = opening_supply_count();
 		int drone_count = training_manager.unit_count(UnitTypes::Zerg_Drone);
+		int zergling_count = training_manager.unit_count(UnitTypes::Zerg_Zergling);
 		int hatch_planned = building_manager.building_count_including_planned(UnitTypes::Zerg_Hatchery);
 		int pool_planned = building_manager.building_count_including_planned(UnitTypes::Zerg_Spawning_Pool);
 		bool has_pool = building_manager.building_exists(UnitTypes::Zerg_Spawning_Pool);
@@ -2517,7 +2518,7 @@ void ZergStrategy::opening_ZvU_9poolspeed()
 			training_manager.set_automatic_supply(true);
 		}
 
-		// 1순위: 돈(300) 모이면 본진 내부에 2번째 해처리를 가장 먼저 건설 (일꾼은 계속 생산)
+		// 1순위: 돈(300) 모이면 본진 내부에 2번째 해처리를 가장 먼저 건설
 		if (!opening_macro_hatch_placed && base_state.start_base() != nullptr) {
 			building_placement_manager.calculate_macro_hatch_position(base_state.start_base());
 			opening_macro_hatch_placed = true;
@@ -2531,13 +2532,13 @@ void ZergStrategy::opening_ZvU_9poolspeed()
 		if (pool_planned >= 1) {
 			building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Extractor, 1);
 		}
-		if (building_manager.building_exists(UnitTypes::Zerg_Extractor) && drone_count >= 11) {
+		if (building_manager.building_exists(UnitTypes::Zerg_Extractor) && drone_count >= 12) {
 			worker_manager.set_force_refinery_workers(true);
 		}
 
-		// 3순위: 다수 합동 러시 방어를 위해 입구 성큰 콜로니 6기 + 방어 저글링 12기 최우선 확보
+		// 3순위: 입구 성큰 콜로니는 딱 3기만 건설 (드론 소모 최소화)
 		if (has_pool) {
-			int wanted_sunkens = 6;
+			int wanted_sunkens = 3;
 			if (opening_sunkens_placed_ == -1 ||
 				(opening_sunkens_placed_ < wanted_sunkens && (Broodwar->getFrameCount() % 25) == 0)) {
 				int to_place = (opening_sunkens_placed_ == -1) ? wanted_sunkens : (wanted_sunkens - opening_sunkens_placed_);
@@ -2547,59 +2548,68 @@ void ZergStrategy::opening_ZvU_9poolspeed()
 			if (opening_sunkens_placed_ > 0) {
 				building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Sunken_Colony, std::min(wanted_sunkens, opening_sunkens_placed_), true);
 			}
+			if (!done_or_in_progress(UpgradeTypes::Metabolic_Boost)) {
+				building_manager.request_upgrade(UpgradeTypes::Metabolic_Boost);
+			}
 		}
 
 		int sunken_planned = building_manager.building_count_including_planned(UnitTypes::Zerg_Sunken_Colony);
 
-		// 4순위: 성큰 3기 이상 올라가면 본진 매크로 해처리 6기까지 증설 + 레어 & 히드라·럴커 방어 화력 구축
-		if (sunken_planned >= 3) {
-			if (hatch_planned < 6) {
+		// 4순위: 성큰 2기 이상 착공되면 본진 매크로 해처리를 8기까지 계속 증설 + 진화장(공방업)·레어·히드라 덴
+		if (sunken_planned >= 2) {
+			if (hatch_planned < 8) {
 				if ((Broodwar->getFrameCount() % 25) == 0 && base_state.start_base() != nullptr) {
 					building_placement_manager.calculate_macro_hatch_position(base_state.start_base());
 				}
-				building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Hatchery, std::min(6, hatch_planned + 1));
+				building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Hatchery, std::min(8, hatch_planned + 1));
 			}
-			building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Lair, 1);
-			building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Hydralisk_Den, 1);
+			building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Evolution_Chamber, 1);
 			if (hatch_planned >= 4) {
+				building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Lair, 1);
 				building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Extractor, base_state.controlled_geyser_count());
+			}
+			if (hatch_planned >= 5) {
+				building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Hydralisk_Den, 1);
 			}
 		}
 
-		if (building_manager.building_exists(UnitTypes::Zerg_Hydralisk_Den)) {
-			if (!done_or_in_progress(UpgradeTypes::Muscular_Augments)) {
-				building_manager.request_upgrade(UpgradeTypes::Muscular_Augments);
+		if (building_manager.building_exists(UnitTypes::Zerg_Evolution_Chamber)) {
+			if (!done_or_in_progress(UpgradeTypes::Zerg_Carapace)) {
+				building_manager.request_upgrade(UpgradeTypes::Zerg_Carapace);
 			}
-			else if (!done_or_in_progress(UpgradeTypes::Grooved_Spines)) {
-				building_manager.request_upgrade(UpgradeTypes::Grooved_Spines);
-			}
-			if (building_manager.building_exists(UnitTypes::Zerg_Lair) && !done_or_in_progress(TechTypes::Lurker_Aspect)) {
-				building_manager.request_research(TechTypes::Lurker_Aspect);
-			}
-			if (Broodwar->self()->hasResearched(TechTypes::Lurker_Aspect)) {
-				training_manager.set_requested_lurker_count(8);
+			else if (!done_or_in_progress(UpgradeTypes::Zerg_Melee_Attacks)) {
+				building_manager.request_upgrade(UpgradeTypes::Zerg_Melee_Attacks);
 			}
 		}
 
 		counter_air_harass_with_spore();
 		counter_mutalisks_with_spore();
 
-		// 라바 배분: 일꾼(드론) 15기까지는 병행 생산하면서, 스포닝 풀 완성 후 방어 저글링 12기 -> 히드라리스크 다수 투입
+		// 라바 배분: 드론 14기 미만이면 드론 최우선 리필 -> 이후 드론(35기 목표)과 저글링(50기 목표) 동시 병행 생산!
 		if (training_manager.larva_train_distribution().is_empty()) {
-			if (has_pool && training_manager.unit_count(UnitTypes::Zerg_Zergling) < 12 && drone_count >= 11) {
+			if (drone_count < 14) {
+				training_manager.larva_train_distribution().set(UnitTypes::Zerg_Drone, 1.0);
+			}
+			else if (has_pool && zergling_count < 50 && drone_count < 35) {
+				training_manager.larva_train_distribution().set(UnitTypes::Zerg_Drone, 0.45);
+				training_manager.larva_train_distribution().set(UnitTypes::Zerg_Zergling, 0.55);
+			}
+			else if (has_pool && zergling_count < 50) {
 				training_manager.larva_train_distribution().set(UnitTypes::Zerg_Zergling, 1.0);
 			}
-			else if (building_manager.building_exists(UnitTypes::Zerg_Hydralisk_Den) && drone_count >= 15) {
+			else if (drone_count < 35) {
+				training_manager.larva_train_distribution().set(UnitTypes::Zerg_Drone, 1.0);
+			}
+			else if (building_manager.building_exists(UnitTypes::Zerg_Hydralisk_Den)) {
 				training_manager.larva_train_distribution().set(UnitTypes::Zerg_Hydralisk, 1.0);
 			}
 			else {
-				training_manager.larva_train_distribution().set(UnitTypes::Zerg_Drone, 1.0);
+				training_manager.larva_train_distribution().set(UnitTypes::Zerg_Zergling, 1.0);
 			}
 		}
 
-		// 본진 해처리 5기 이상 + 히드라·럴커 22기 이상으로 방어선 완성 시 메인 모드로 전환
-		int hydra_lurker_total = training_manager.unit_count(UnitTypes::Zerg_Hydralisk) + training_manager.unit_count(UnitTypes::Zerg_Lurker);
-		if (hatch_planned >= 5 && hydra_lurker_total >= 22) {
+		// 본진 해처리 6기 이상 + 저글링 44기 이상 + 드론 26기 이상 갖춰지면 메인 모드(아드레날린 저글링·울트라·히드라·럴커)로 전환
+		if (hatch_planned >= 6 && zergling_count >= 44 && drone_count >= 26) {
 			building_placement_manager.clear_specific_positions_for_type(UnitTypes::Zerg_Hatchery);
 			mode_ = Mode::Main_HydraLurkerLing;
 			return;
@@ -3640,11 +3650,12 @@ void ZergStrategy::mode_main_muta_hydra_lurker_ling(bool mutalisk_harass)
 	else if ((full_lurkers || add_lurkers) && !done_or_in_progress(TechTypes::Lurker_Aspect)) hydra_tech_done = false;
 	
 		if (!counter_air_harass_with_spore()) {
-		// [바나나수정 #33-2] 순수 1대4 이상에서는 중반에도 입구 성큰 6기(수비 시 8기)를 상시 유지해 다수 합동 러시 방어
+				// [바나나수정 #35-2] 순수 1대4 이상에서는 중반에도 입구 성큰 3개만 유지해 드론 소모 방지
 		bool is_ffa_game_z1 = (Broodwar->getGameType() == GameTypes::Free_For_All || Broodwar->getGameType() == GameTypes::Team_Free_For_All);
 		bool is_pure_1v4_plus_z1 = (Broodwar->allies().size() == 0 && !is_ffa_game_z1 && Broodwar->enemies().size() >= 4);
-		int wanted_border_sunkens_1 = is_pure_1v4_plus_z1 ? ((!attacking_ && prioritize_units) ? 8 : 6) : ((!attacking_ && prioritize_units) ? 2 : 0);
+		int wanted_border_sunkens_1 = is_pure_1v4_plus_z1 ? 3 : ((!attacking_ && prioritize_units) ? 2 : 0);
 		border_sunken_colonies(wanted_border_sunkens_1);
+
 		if (hydra_tech_done) {
 
 			building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Evolution_Chamber, 1);
@@ -3710,11 +3721,12 @@ void ZergStrategy::mode_main_ultra_ling()
 	}
 	
 		if (!counter_air_harass_with_spore()) {
-		// [바나나수정 #33-3] 순수 1대4 이상 후반 울트라 체제에서도 입구 성큰 6기(수비 시 8기) 유지
+				// [바나나수정 #35-3] 순수 1대4 이상 후반 울트라 체제에서도 입구 성큰 3개만 유지
 		bool is_ffa_game_z2 = (Broodwar->getGameType() == GameTypes::Free_For_All || Broodwar->getGameType() == GameTypes::Team_Free_For_All);
 		bool is_pure_1v4_plus_z2 = (Broodwar->allies().size() == 0 && !is_ffa_game_z2 && Broodwar->enemies().size() >= 4);
-		int wanted_border_sunkens_2 = is_pure_1v4_plus_z2 ? ((!attacking_ && prioritize_units) ? 8 : 6) : ((!attacking_ && prioritize_units) ? 2 : 0);
+		int wanted_border_sunkens_2 = is_pure_1v4_plus_z2 ? 3 : ((!attacking_ && prioritize_units) ? 2 : 0);
 		border_sunken_colonies(wanted_border_sunkens_2);
+
 		tech_to_hive();
 
 		if (tech_to_hive_done()) {
@@ -3854,10 +3866,11 @@ bool ZergStrategy::main_boilerplate(UnitType type)
 		if (base_state.mining_base_count() >= 4) hatch_per_base = 2.25;
 	}
 		int wanted_macro_hatch_count = std::min(10, int(hatch_per_base * base_state.mining_base_count() + 0.5));
-	// [바나나수정 #30-2] 순수 1대4 이상 무한 맵에서는 본진 1베이스에서도 매크로 해처리를 최소 8기까지 번식시켜 라바 회전율 극대화
+		// [바나나수정 #35-4] 순수 1대4 이상 무한 맵에서는 본진 1베이스에서도 매크로 해처리를 최소 10기까지 계속 번식시켜 물량 회전 극대화
 	bool is_ffa_game_zm = (Broodwar->getGameType() == GameTypes::Free_For_All || Broodwar->getGameType() == GameTypes::Team_Free_For_All);
-	if (Broodwar->allies().size() == 0 && !is_ffa_game_zm && Broodwar->enemies().size() >= 4) {
-		wanted_macro_hatch_count = std::max(wanted_macro_hatch_count, 8);
+	bool is_pure_1v4_plus_zm = (Broodwar->allies().size() == 0 && !is_ffa_game_zm && Broodwar->enemies().size() >= 4);
+	if (is_pure_1v4_plus_zm) {
+		wanted_macro_hatch_count = std::max(wanted_macro_hatch_count, 10);
 	}
 	
 	bool prioritize_units = is_contained() || (combat_estimation.defense_supply() < (2 * combat_estimation.enemy_army_supply()) / 3);
@@ -3874,9 +3887,13 @@ bool ZergStrategy::main_boilerplate(UnitType type)
 	fclose(f);*/
 	// /@
 	
-	if (drone_count < 5) {
+		if (drone_count < 5) {
 		training_manager.larva_train_distribution().set(UnitTypes::Zerg_Drone, 1.0);
 		training_manager.set_prioritize_training(true);
+	} else if (is_pure_1v4_plus_zm && drone_count < 40) {
+		// [바나나수정 #35-5] 순수 1대4 이상 중·후반에도 일꾼 40기까지 전투 병력과 병행 보충하여 자원 고갈 방지
+		set_train_distribution(type);
+		training_manager.larva_train_distribution().set(UnitTypes::Zerg_Drone, 0.4);
 	} else if (prioritize_units) {
 		set_train_distribution(type);
 	} else if (drone_count < max_workers &&
