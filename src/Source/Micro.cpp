@@ -992,6 +992,18 @@ void MicroManager::apply_combat_unit_orders()
 			}
 		}
 		
+				// [바나나수정 #17] 순수 1대4 이상에서 지뢰 보유 벌처가 방어선(stage_position 반경 450) 내에 있으면 즉시 지뢰 매설
+		if (is_pure_1v4_plus &&
+			unit_type == UnitTypes::Terran_Vulture &&
+			combat_unit->getSpiderMineCount() > 0 &&
+			Broodwar->self()->hasResearched(TechTypes::Spider_Mines) &&
+			stage_position.isValid() &&
+			combat_unit->getDistance(stage_position) <= 450 &&
+			mine_placement_check.allow_mine_at(combat_unit->getPosition(), 24)) {
+			mine(combat_unit, combat_unit->getPosition());
+			continue;
+		}
+
 		Position saved_defense_position = Positions::None;
 		int saved_defense_frame_limit = -1;
 		if (combat_unit->getSpiderMineCount() > 0 &&
@@ -1000,6 +1012,7 @@ void MicroManager::apply_combat_unit_orders()
 			std::swap(vulture_state.defense_position, saved_defense_position);
 			std::swap(vulture_state.defense_frame_limit, saved_defense_frame_limit);
 		}
+
 		
 		if (selected_enemy_unit != nullptr &&
 			Broodwar->self()->hasResearched(TechTypes::Stim_Packs) &&
