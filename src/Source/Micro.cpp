@@ -886,7 +886,7 @@ void MicroManager::apply_combat_unit_orders()
 			}
 		}
 		
-		Unit selected_enemy_unit = nullptr;
+				Unit selected_enemy_unit = nullptr;
 		bool enable_advance = true;
 		bool enable_retreat = true;
 		
@@ -919,6 +919,27 @@ void MicroManager::apply_combat_unit_orders()
 			selected_enemy_unit = target.unit;
 			enable_advance = target.enable_advance;
 			enable_retreat = target.enable_retreat || !target_position.isValid();
+		}
+
+		// [바나나수정 #9] 순수 1대4 이상에서 적 시즈 탱크가 반경 500 이내 포착되면 후퇴 금지 및 정면 돌파
+		if (is_pure_1v4_plus && !combat_unit->isFlying()) {
+			bool sieged_tank_in_sight = (nearby_sieged_tank != nullptr);
+			if (!sieged_tank_in_sight) {
+				for (Unit enemy : all_enemy_units_) {
+					if (enemy->getType() == UnitTypes::Terran_Siege_Tank_Siege_Mode &&
+						combat_unit->getDistance(enemy) <= 500) {
+						sieged_tank_in_sight = true;
+						if (selected_enemy_unit == nullptr && can_attack(combat_unit, enemy)) {
+							selected_enemy_unit = enemy;
+						}
+						break;
+					}
+				}
+			}
+			if (sieged_tank_in_sight) {
+				enable_advance = true;
+				enable_retreat = false;
+			}
 		}
 		
 		// @
@@ -996,7 +1017,9 @@ void MicroManager::apply_combat_unit_orders()
 					potential.repel_storms();
 				});
 			}
-			if (!is_melee_or_worker(combat_unit->getType()) && combat_unit->getType() != UnitTypes::Protoss_Carrier && is_on_cooldown(combat_unit, selected_enemy_unit->isFlying())) {
+			// [바나나수정 #9-2] 순수 1대4 이상에서 시즈 탱크 상대 시 뒤로 빼는 카이팅 금지
+			bool skip_kiting_for_tank = (is_pure_1v4_plus && selected_enemy_unit->getType() == UnitTypes::Terran_Siege_Tank_Siege_Mode);
+			if (!skip_kiting_for_tank && !is_melee_or_worker(combat_unit->getType()) && combat_unit->getType() != UnitTypes::Protoss_Carrier && is_on_cooldown(combat_unit, selected_enemy_unit->isFlying())) {
 				if (combat_unit->getType() == UnitTypes::Protoss_Dragoon && combat_unit->getLastCommand().getType() == UnitCommandTypes::Attack_Unit) {
 					combat_unit->stop();
 				} else {
