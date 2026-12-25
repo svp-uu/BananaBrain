@@ -2180,7 +2180,7 @@ void TerranStrategy::opening_TvP_101010fd()
 
 void TerranStrategy::opening_TvU_1fact()
 {
-	// [바나나수정 #12] 순수 1대4 이상 테란 전용 초반 벙커(입구 실패 시 본진 방어선) + 시즈 탱크 수비
+	// [바나나수정 #14] 순수 1대4 이상 테란 초반 벙커 + 마린 8기 + 투팩토리 벌처 10기 & 지뢰 장착 후 시즈 탱크 전환
 	bool is_ffa_game_t = (Broodwar->getGameType() == GameTypes::Free_For_All || Broodwar->getGameType() == GameTypes::Team_Free_For_All);
 	bool is_pure_1v4_plus_t = (Broodwar->allies().size() == 0 && !is_ffa_game_t && Broodwar->enemies().size() >= 4);
 	if (is_pure_1v4_plus_t) {
@@ -2195,7 +2195,6 @@ void TerranStrategy::opening_TvU_1fact()
 			}
 		}
 		int supply = opening_supply_count();
-
 		if (supply >= 9) {
 			building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Supply_Depot, 1);
 		}
@@ -2209,7 +2208,7 @@ void TerranStrategy::opening_TvU_1fact()
 			building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Supply_Depot, 2);
 		}
 		if (building_manager.building_exists(UnitTypes::Terran_Barracks)) {
-			if (training_manager.unit_count(UnitTypes::Terran_Marine) < 4) {
+			if (training_manager.unit_count(UnitTypes::Terran_Marine) < 8) {
 				training_manager.barracks_train_distribution().set(UnitTypes::Terran_Marine, 1.0);
 			}
 			building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Bunker, 1);
@@ -2219,12 +2218,28 @@ void TerranStrategy::opening_TvU_1fact()
 		}
 		if (building_manager.building_exists(UnitTypes::Terran_Factory)) {
 			building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Supply_Depot, 3);
-			building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Machine_Shop, 1);
+			building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Factory, 2);
 			building_manager.set_automatic_supply(true);
-		}
-		if (building_manager.building_exists(UnitTypes::Terran_Machine_Shop)) {
-			training_manager.factory_train_distribution().set(UnitTypes::Terran_Siege_Tank_Tank_Mode, 1.0);
-			building_manager.request_research(TechTypes::Tank_Siege_Mode);
+
+			int vulture_count = training_manager.unit_count(UnitTypes::Terran_Vulture);
+			bool has_mines = Broodwar->self()->hasResearched(TechTypes::Spider_Mines);
+
+			if (vulture_count < 10 || !has_mines) {
+				training_manager.factory_train_distribution().set(UnitTypes::Terran_Vulture, 1.0);
+				if (vulture_count >= 4) {
+					building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Machine_Shop, 1);
+					if (building_manager.building_exists(UnitTypes::Terran_Machine_Shop)) {
+						building_manager.request_research(TechTypes::Spider_Mines);
+					}
+				}
+			}
+			else {
+				building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Machine_Shop, 2);
+				if (building_manager.building_exists(UnitTypes::Terran_Machine_Shop)) {
+					training_manager.factory_train_distribution().set(UnitTypes::Terran_Siege_Tank_Tank_Mode, 1.0);
+					building_manager.request_research(TechTypes::Tank_Siege_Mode);
+				}
+			}
 		}
 		if (tank_count() >= 2 && Broodwar->self()->hasResearched(TechTypes::Tank_Siege_Mode)) {
 			building_placement_manager.clear_specific_positions();
