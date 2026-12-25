@@ -2496,6 +2496,102 @@ void ZergStrategy::opening_ZvP_6hatch()
 
 void ZergStrategy::opening_ZvU_9poolspeed()
 {
+	// [바나나수정 #30-1] 순수 1대4 이상 저그: 초반 입구 성큰 방어선 + 본진 6해처리 초고속 번식 & 히드라·럴커 전환
+	bool is_ffa_game_z = (Broodwar->getGameType() == GameTypes::Free_For_All || Broodwar->getGameType() == GameTypes::Team_Free_For_All);
+	bool is_pure_1v4_plus_z = (Broodwar->allies().size() == 0 && !is_ffa_game_z && Broodwar->enemies().size() >= 4);
+	if (is_pure_1v4_plus_z) {
+		attacking_ = false;
+		int supply = opening_supply_count();
+		int drone_count = training_manager.unit_count(UnitTypes::Zerg_Drone);
+		int hatch_count = building_manager.building_count_including_planned(UnitTypes::Zerg_Hatchery);
+
+		if (supply >= 9 && training_manager.unit_count(UnitTypes::Zerg_Overlord) < 2) {
+			training_manager.larva_train_distribution().set(UnitTypes::Zerg_Overlord, 1.0);
+		}
+		if (supply >= 10) {
+			building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Spawning_Pool, 1);
+		}
+		if (supply >= 11 && building_manager.building_count_including_planned(UnitTypes::Zerg_Spawning_Pool) >= 1) {
+			building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Hatchery, 2);
+		}
+		if (supply >= 12 && hatch_count >= 2) {
+			building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Extractor, 1);
+		}
+		if (building_manager.building_exists(UnitTypes::Zerg_Extractor) && drone_count >= 10) {
+			worker_manager.set_force_refinery_workers(true);
+		}
+		if (supply >= 15) {
+			training_manager.set_automatic_supply(true);
+		}
+
+		// 초반 방어용 저글링 6기 + 본진 입구 성큰 콜로니 3기 우선 확보
+		if (building_manager.building_exists(UnitTypes::Zerg_Spawning_Pool) &&
+			training_manager.unit_count(UnitTypes::Zerg_Zergling) < 6) {
+			training_manager.larva_train_distribution().set(UnitTypes::Zerg_Zergling, 1.0);
+		}
+		if (building_manager.building_exists(UnitTypes::Zerg_Spawning_Pool) && drone_count >= 12) {
+			int wanted_sunkens = 3;
+			if (opening_sunkens_placed_ == -1 ||
+				(opening_sunkens_placed_ < wanted_sunkens && (Broodwar->getFrameCount() % 25) == 0)) {
+				int to_place = (opening_sunkens_placed_ == -1) ? wanted_sunkens : (wanted_sunkens - opening_sunkens_placed_);
+				int placed_now = place_defense_creep_colonies(base_state.start_base(), to_place);
+				opening_sunkens_placed_ = (opening_sunkens_placed_ == -1) ? placed_now : (opening_sunkens_placed_ + placed_now);
+			}
+			if (opening_sunkens_placed_ > 0) {
+				building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Sunken_Colony, std::min(wanted_sunkens, opening_sunkens_placed_), true);
+			}
+		}
+
+		// 성큰 방어선 착공 후 본진 매크로 해처리 6기까지 번식 + 레어 & 히드라·럴커 테크
+		if (building_manager.building_count_including_planned(UnitTypes::Zerg_Sunken_Colony) >= 2 && drone_count >= 15) {
+			if (hatch_count < 6 && spending_manager.spendable().minerals >= 300) {
+				building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Hatchery, std::min(6, hatch_count + 1));
+			}
+			building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Lair, 1);
+			building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Hydralisk_Den, 1);
+			if (hatch_count >= 4) {
+				building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Extractor, base_state.controlled_geyser_count());
+			}
+		}
+
+		if (building_manager.building_exists(UnitTypes::Zerg_Hydralisk_Den)) {
+			if (!done_or_in_progress(UpgradeTypes::Muscular_Augments)) {
+				building_manager.request_upgrade(UpgradeTypes::Muscular_Augments);
+			}
+			else if (!done_or_in_progress(UpgradeTypes::Grooved_Spines)) {
+				building_manager.request_upgrade(UpgradeTypes::Grooved_Spines);
+			}
+			if (building_manager.building_exists(UnitTypes::Zerg_Lair) && !done_or_in_progress(TechTypes::Lurker_Aspect)) {
+				building_manager.request_research(TechTypes::Lurker_Aspect);
+			}
+			if (Broodwar->self()->hasResearched(TechTypes::Lurker_Aspect)) {
+				training_manager.set_requested_lurker_count(6);
+			}
+		}
+
+		counter_air_harass_with_spore();
+		counter_mutalisks_with_spore();
+
+		// 드론 24기까지 확보 후 히드라·럴커 생산 집중
+		if (drone_count < 24 && training_manager.larva_train_distribution().is_empty()) {
+			training_manager.larva_train_distribution().set(UnitTypes::Zerg_Drone, 1.0);
+		}
+		else if (building_manager.building_exists(UnitTypes::Zerg_Hydralisk_Den)) {
+			training_manager.larva_train_distribution().set(UnitTypes::Zerg_Hydralisk, 1.0);
+		}
+		else if (training_manager.larva_train_distribution().is_empty()) {
+			training_manager.larva_train_distribution().set(UnitTypes::Zerg_Drone, 1.0);
+		}
+
+		// 해처리 5기 이상 + 히드라 12기 이상 갖춰지면 메인 모드(울트라·럴커·히드라 물량전)로 전환
+		int hydra_lurker_total = training_manager.unit_count(UnitTypes::Zerg_Hydralisk) + training_manager.unit_count(UnitTypes::Zerg_Lurker);
+		if (hatch_count >= 5 && hydra_lurker_total >= 12) {
+			mode_ = Mode::Main_HydraLurkerLing;
+			return;
+		}
+		return;
+	}
+
 	if (opponent_model.enemy_opening() == EnemyOpening::Z_4_5Pool) {
 		fast_pool_sunken_count_ = 0;
 		mode_ = Mode::DefendFastPool;
@@ -3732,7 +3828,12 @@ bool ZergStrategy::main_boilerplate(UnitType type)
 		if (base_state.mining_base_count() >= 2) hatch_per_base = 4.0 / 3.0;
 		if (base_state.mining_base_count() >= 4) hatch_per_base = 2.25;
 	}
-	int wanted_macro_hatch_count = std::min(10, int(hatch_per_base * base_state.mining_base_count() + 0.5));
+		int wanted_macro_hatch_count = std::min(10, int(hatch_per_base * base_state.mining_base_count() + 0.5));
+	// [바나나수정 #30-2] 순수 1대4 이상 무한 맵에서는 본진 1베이스에서도 매크로 해처리를 최소 8기까지 번식시켜 라바 회전율 극대화
+	bool is_ffa_game_zm = (Broodwar->getGameType() == GameTypes::Free_For_All || Broodwar->getGameType() == GameTypes::Team_Free_For_All);
+	if (Broodwar->allies().size() == 0 && !is_ffa_game_zm && Broodwar->enemies().size() >= 4) {
+		wanted_macro_hatch_count = std::max(wanted_macro_hatch_count, 8);
+	}
 	
 	bool prioritize_units = is_contained() || (combat_estimation.defense_supply() < (2 * combat_estimation.enemy_army_supply()) / 3);
 	training_manager.set_prioritize_training(prioritize_units);
