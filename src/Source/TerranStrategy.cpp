@@ -2,6 +2,14 @@
 
 void TerranStrategy::pick_strategy(bool is_1v1)
 {
+	// [바나나수정 #11-1] 순수 1대4 이상에서 테란 초반 벙커+시즈탱크 수비 오프닝 강제 선택
+	bool is_ffa_game = (Broodwar->getGameType() == GameTypes::Free_For_All || Broodwar->getGameType() == GameTypes::Team_Free_For_All);
+	bool is_pure_1v4_plus = (Broodwar->allies().size() == 0 && !is_ffa_game && Broodwar->enemies().size() >= 4);
+	if (is_pure_1v4_plus) {
+		opening_ = kTvU_1Fact;
+		return;
+	}
+
 	if (!is_1v1) {
 		opening_ = kTvU_1Fact;
 		return;
@@ -2172,11 +2180,58 @@ void TerranStrategy::opening_TvP_101010fd()
 
 void TerranStrategy::opening_TvU_1fact()
 {
+	// [바나나수정 #11-2] 순수 1대4 이상 테란 전용 초반 벙커 + 시즈 탱크 수비 후 메카닉 전환
+	bool is_ffa_game_t = (Broodwar->getGameType() == GameTypes::Free_For_All || Broodwar->getGameType() == GameTypes::Team_Free_For_All);
+	bool is_pure_1v4_plus_t = (Broodwar->allies().size() == 0 && !is_ffa_game_t && Broodwar->enemies().size() >= 4);
+	if (is_pure_1v4_plus_t) {
+		attacking_ = false;
+		if (opening_bunker_location_ == TilePositions::Unknown) {
+			opening_bunker_location_ = building_placement_manager.calculate_bunker_near_choke_position();
+		}
+		int supply = opening_supply_count();
+		if (supply >= 9) {
+			building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Supply_Depot, 1);
+		}
+		if (supply >= 11) {
+			building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Barracks, 1);
+		}
+		if (supply >= 12) {
+			building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Refinery, 1);
+		}
+		if (supply >= 13) {
+			building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Supply_Depot, 2);
+		}
+		if (building_manager.building_exists(UnitTypes::Terran_Barracks)) {
+			if (training_manager.unit_count(UnitTypes::Terran_Marine) < 4) {
+				training_manager.barracks_train_distribution().set(UnitTypes::Terran_Marine, 1.0);
+			}
+			building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Bunker, 1);
+		}
+		if (supply >= 16 && building_manager.building_count_including_planned(UnitTypes::Terran_Bunker) >= 1) {
+			building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Factory, 1);
+		}
+		if (building_manager.building_exists(UnitTypes::Terran_Factory)) {
+			building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Supply_Depot, 3);
+			building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Machine_Shop, 1);
+			building_manager.set_automatic_supply(true);
+		}
+		if (building_manager.building_exists(UnitTypes::Terran_Machine_Shop)) {
+			training_manager.factory_train_distribution().set(UnitTypes::Terran_Siege_Tank_Tank_Mode, 1.0);
+			building_manager.request_research(TechTypes::Tank_Siege_Mode);
+		}
+		if (tank_count() >= 2 && Broodwar->self()->hasResearched(TechTypes::Tank_Siege_Mode)) {
+			building_placement_manager.clear_specific_positions();
+			mode_ = Mode::MainMech;
+		}
+		return;
+	}
+
 	if (opponent_model.enemy_opening() == EnemyOpening::Z_4_5Pool && !building_placement_manager.has_active_wall()) {
 		building_placement_manager.clear_specific_positions();
 		mode_ = Mode::DefendFastPool;
 		return;
 	}
+
 	if (opponent_model.enemy_opening() == EnemyOpening::T_ProxyRax && !building_placement_manager.has_active_wall()) {
 		building_placement_manager.clear_specific_positions();
 		saved_mode_ = Mode::MainMech;
