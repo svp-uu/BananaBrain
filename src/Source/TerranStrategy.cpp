@@ -2180,20 +2180,11 @@ void TerranStrategy::opening_TvP_101010fd()
 
 void TerranStrategy::opening_TvU_1fact()
 {
-	// [바나나수정 #16] 순수 1대4 이상 테란 초반 벙커 + 마린 4기 + 초고속 3팩토리 벌처 15기 & 즉시 지뢰 연구
+	// [바나나수정 #19] 순수 1대4 이상 테란 무벙커 + 마린 2기 + 초고속 3팩토리 벌처 20기 & 즉시 벌처 생산 우선
 	bool is_ffa_game_t = (Broodwar->getGameType() == GameTypes::Free_For_All || Broodwar->getGameType() == GameTypes::Team_Free_For_All);
 	bool is_pure_1v4_plus_t = (Broodwar->allies().size() == 0 && !is_ffa_game_t && Broodwar->enemies().size() >= 4);
 	if (is_pure_1v4_plus_t) {
 		attacking_ = false;
-		if (opening_bunker_location_ == TilePositions::Unknown) {
-			opening_bunker_location_ = building_placement_manager.calculate_bunker_near_choke_position();
-			if (!opening_bunker_location_.isValid()) {
-				opening_bunker_location_ = building_placement_manager.calculate_bunker_near_mineral_line_position();
-			}
-			if (!opening_bunker_location_.isValid()) {
-				building_placement_manager.clear_specific_positions_for_type(UnitTypes::Terran_Bunker);
-			}
-		}
 		int supply = opening_supply_count();
 		if (supply >= 9) {
 			building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Supply_Depot, 1);
@@ -2208,34 +2199,40 @@ void TerranStrategy::opening_TvU_1fact()
 			building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Supply_Depot, 2);
 		}
 		if (building_manager.building_exists(UnitTypes::Terran_Barracks)) {
-			if (training_manager.unit_count(UnitTypes::Terran_Marine) < 4) {
+			if (training_manager.unit_count(UnitTypes::Terran_Marine) < 2) {
 				training_manager.barracks_train_distribution().set(UnitTypes::Terran_Marine, 1.0);
 			}
-			building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Bunker, 1);
-		}
-		if (supply >= 15 && building_manager.building_exists(UnitTypes::Terran_Barracks)) {
+			// 배럭 완공 즉시 팩토리 1기 착공 + 자원 남으면 3팩토리까지 동시 착공
 			building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Factory, 1);
-		}
-		if (building_manager.building_exists(UnitTypes::Terran_Factory)) {
-			building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Supply_Depot, 3);
-			building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Factory, 2);
 			if (Broodwar->self()->minerals() >= 250) {
+				building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Factory, 2);
+			}
+			if (Broodwar->self()->minerals() >= 350) {
 				building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Factory, 3);
 			}
-			building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Machine_Shop, 1);
-			building_manager.set_automatic_supply(true);
-
+		}
+		if (building_manager.building_exists(UnitTypes::Terran_Factory)) {
 			int vulture_count = training_manager.unit_count(UnitTypes::Terran_Vulture);
 			bool has_mines = Broodwar->self()->hasResearched(TechTypes::Spider_Mines);
+
+			// 팩토리 완성 즉시 첫 벌처부터 최우선 생산
+			if (vulture_count < 20 || !has_mines) {
+				training_manager.factory_train_distribution().set(UnitTypes::Terran_Vulture, 1.0);
+			}
+
+			// 첫 벌처가 나온 뒤 서플라이·3팩토리·머신샵 및 지뢰 연구 진행
+			if (vulture_count >= 1) {
+				building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Supply_Depot, 3);
+				building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Factory, 3);
+				building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Machine_Shop, 1);
+				building_manager.set_automatic_supply(true);
+			}
 
 			if (building_manager.building_exists(UnitTypes::Terran_Machine_Shop) && !has_mines) {
 				building_manager.request_research(TechTypes::Spider_Mines);
 			}
 
-			if (vulture_count < 15 || !has_mines) {
-				training_manager.factory_train_distribution().set(UnitTypes::Terran_Vulture, 1.0);
-			}
-			else {
+			if (vulture_count >= 20 && has_mines) {
 				building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Machine_Shop, 2);
 				if (building_manager.building_exists(UnitTypes::Terran_Machine_Shop)) {
 					training_manager.factory_train_distribution().set(UnitTypes::Terran_Siege_Tank_Tank_Mode, 1.0);
