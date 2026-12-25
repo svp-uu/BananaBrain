@@ -1027,7 +1027,7 @@ void MicroManager::apply_combat_unit_orders()
 			}
 			if (danger_mine_explosion) {
 				Position home_pos(Broodwar->self()->getStartLocation());
-				move(combat_unit, home_pos);
+				combat_unit->move(home_pos);
 				continue;
 			}
 		}
