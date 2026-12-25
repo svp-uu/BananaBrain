@@ -2180,15 +2180,22 @@ void TerranStrategy::opening_TvP_101010fd()
 
 void TerranStrategy::opening_TvU_1fact()
 {
-	// [바나나수정 #11-2] 순수 1대4 이상 테란 전용 초반 벙커 + 시즈 탱크 수비 후 메카닉 전환
+	// [바나나수정 #12] 순수 1대4 이상 테란 전용 초반 벙커(입구 실패 시 본진 방어선) + 시즈 탱크 수비
 	bool is_ffa_game_t = (Broodwar->getGameType() == GameTypes::Free_For_All || Broodwar->getGameType() == GameTypes::Team_Free_For_All);
 	bool is_pure_1v4_plus_t = (Broodwar->allies().size() == 0 && !is_ffa_game_t && Broodwar->enemies().size() >= 4);
 	if (is_pure_1v4_plus_t) {
 		attacking_ = false;
 		if (opening_bunker_location_ == TilePositions::Unknown) {
 			opening_bunker_location_ = building_placement_manager.calculate_bunker_near_choke_position();
+			if (!opening_bunker_location_.isValid()) {
+				opening_bunker_location_ = building_placement_manager.calculate_bunker_near_mineral_line_position();
+			}
+			if (!opening_bunker_location_.isValid()) {
+				building_placement_manager.clear_specific_positions_for_type(UnitTypes::Terran_Bunker);
+			}
 		}
 		int supply = opening_supply_count();
+
 		if (supply >= 9) {
 			building_manager.set_requested_building_count_at_least(UnitTypes::Terran_Supply_Depot, 1);
 		}
