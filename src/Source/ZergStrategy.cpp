@@ -2496,40 +2496,47 @@ void ZergStrategy::opening_ZvP_6hatch()
 
 void ZergStrategy::opening_ZvU_9poolspeed()
 {
-	// [바나나수정 #30-1] 순수 1대4 이상 저그: 초반 입구 성큰 방어선 + 본진 6해처리 초고속 번식 & 히드라·럴커 전환
+		// [바나나수정 #31] 순수 1대4 이상 저그: 건물 건설 시 드론 생산 일시 정지로 스포닝 풀·2해처리·성큰·6해처리 즉시 건설 보장
 	bool is_ffa_game_z = (Broodwar->getGameType() == GameTypes::Free_For_All || Broodwar->getGameType() == GameTypes::Team_Free_For_All);
 	bool is_pure_1v4_plus_z = (Broodwar->allies().size() == 0 && !is_ffa_game_z && Broodwar->enemies().size() >= 4);
 	if (is_pure_1v4_plus_z) {
 		attacking_ = false;
-		int supply = opening_supply_count();
-		int drone_count = training_manager.unit_count(UnitTypes::Zerg_Drone);
-		int hatch_count = building_manager.building_count_including_planned(UnitTypes::Zerg_Hatchery);
+		training_manager.larva_train_distribution().clear();
 
-		if (supply >= 9 && training_manager.unit_count(UnitTypes::Zerg_Overlord) < 2) {
+		int drone_count = training_manager.unit_count(UnitTypes::Zerg_Drone);
+		int overlord_count = training_manager.unit_count(UnitTypes::Zerg_Overlord);
+		int pool_planned = building_manager.building_count_including_planned(UnitTypes::Zerg_Spawning_Pool);
+		int hatch_planned = building_manager.building_count_including_planned(UnitTypes::Zerg_Hatchery);
+		bool has_pool = building_manager.building_exists(UnitTypes::Zerg_Spawning_Pool);
+
+		// 1단계: 드론 9기 -> 오버로드 2기째 -> 스포닝 풀 & 본진 2해처리 착공 (건물 미네랄 확보를 위해 드론 정지)
+		if (drone_count < 9 && pool_planned == 0) {
+			training_manager.larva_train_distribution().set(UnitTypes::Zerg_Drone, 1.0);
+			return;
+		}
+		if (overlord_count < 2) {
 			training_manager.larva_train_distribution().set(UnitTypes::Zerg_Overlord, 1.0);
+			return;
 		}
-		if (supply >= 10) {
-			building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Spawning_Pool, 1);
-		}
-		if (supply >= 11 && building_manager.building_count_including_planned(UnitTypes::Zerg_Spawning_Pool) >= 1) {
+
+		building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Spawning_Pool, 1);
+		if (pool_planned >= 1) {
 			building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Hatchery, 2);
 		}
-		if (supply >= 12 && hatch_count >= 2) {
-			building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Extractor, 1);
-		}
-		if (building_manager.building_exists(UnitTypes::Zerg_Extractor) && drone_count >= 10) {
-			worker_manager.set_force_refinery_workers(true);
-		}
-		if (supply >= 15) {
-			training_manager.set_automatic_supply(true);
+		// 스포닝 풀과 2번째 해처리가 실제로 지어지기 시작할 때까지는 드론 생산을 멈춰 미네랄 200+300을 즉시 확보
+		if (pool_planned < 1 || hatch_planned < 2) {
+			return;
 		}
 
-		// 초반 방어용 저글링 6기 + 본진 입구 성큰 콜로니 3기 우선 확보
-		if (building_manager.building_exists(UnitTypes::Zerg_Spawning_Pool) &&
-			training_manager.unit_count(UnitTypes::Zerg_Zergling) < 6) {
-			training_manager.larva_train_distribution().set(UnitTypes::Zerg_Zergling, 1.0);
+		// 2단계: 2해처리 착공 후 드론 13기까지 보충 + 가스(익스트랙터) + 자동 오버로드
+		training_manager.set_automatic_supply(true);
+		building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Extractor, 1);
+		if (building_manager.building_exists(UnitTypes::Zerg_Extractor) && drone_count >= 11) {
+			worker_manager.set_force_refinery_workers(true);
 		}
-		if (building_manager.building_exists(UnitTypes::Zerg_Spawning_Pool) && drone_count >= 12) {
+
+		// 3단계: 스포닝 풀 완성 즉시 수비용 저글링 6기 + 입구 성큰 콜로니 3기 건설
+		if (has_pool) {
 			int wanted_sunkens = 3;
 			if (opening_sunkens_placed_ == -1 ||
 				(opening_sunkens_placed_ < wanted_sunkens && (Broodwar->getFrameCount() % 25) == 0)) {
@@ -2542,14 +2549,16 @@ void ZergStrategy::opening_ZvU_9poolspeed()
 			}
 		}
 
-		// 성큰 방어선 착공 후 본진 매크로 해처리 6기까지 번식 + 레어 & 히드라·럴커 테크
-		if (building_manager.building_count_including_planned(UnitTypes::Zerg_Sunken_Colony) >= 2 && drone_count >= 15) {
-			if (hatch_count < 6 && spending_manager.spendable().minerals >= 300) {
-				building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Hatchery, std::min(6, hatch_count + 1));
+		int sunken_planned = building_manager.building_count_including_planned(UnitTypes::Zerg_Sunken_Colony);
+
+		// 4단계: 성큰 2기 이상 올라가면 본진 해처리 6기까지 번식 + 레어 & 히드라·럴커 테크
+		if (sunken_planned >= 2) {
+			if (hatch_planned < 6) {
+				building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Hatchery, std::min(6, hatch_planned + 1));
 			}
 			building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Lair, 1);
 			building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Hydralisk_Den, 1);
-			if (hatch_count >= 4) {
+			if (hatch_planned >= 4) {
 				building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Extractor, base_state.controlled_geyser_count());
 			}
 		}
@@ -2572,20 +2581,26 @@ void ZergStrategy::opening_ZvU_9poolspeed()
 		counter_air_harass_with_spore();
 		counter_mutalisks_with_spore();
 
-		// 드론 24기까지 확보 후 히드라·럴커 생산 집중
-		if (drone_count < 24 && training_manager.larva_train_distribution().is_empty()) {
-			training_manager.larva_train_distribution().set(UnitTypes::Zerg_Drone, 1.0);
+		// 유닛 생산 우선순위: 초기 저글링 6기 -> 성큰 건설 대기 -> 히드라리스크 -> 드론(22기까지)
+		if (has_pool && training_manager.unit_count(UnitTypes::Zerg_Zergling) < 6) {
+			training_manager.larva_train_distribution().set(UnitTypes::Zerg_Zergling, 1.0);
+		}
+		else if (has_pool && sunken_planned < 2) {
+			// 성큰 2기 지을 미네랄이 모일 때까지 라바 소모 일시 중지
 		}
 		else if (building_manager.building_exists(UnitTypes::Zerg_Hydralisk_Den)) {
 			training_manager.larva_train_distribution().set(UnitTypes::Zerg_Hydralisk, 1.0);
 		}
-		else if (training_manager.larva_train_distribution().is_empty()) {
-			training_manager.larva_train_distribution().set(UnitTypes::Zerg_Drone, 1.0);
+		else if (drone_count < 22) {
+			// 해처리 6기 미만일 때는 미네랄이 320 이상 여유 있을 때만 드론 생산 (해처리 건설 우선)
+			if (hatch_planned >= 6 || Broodwar->self()->minerals() >= 320) {
+				training_manager.larva_train_distribution().set(UnitTypes::Zerg_Drone, 1.0);
+			}
 		}
 
-		// 해처리 5기 이상 + 히드라 12기 이상 갖춰지면 메인 모드(울트라·럴커·히드라 물량전)로 전환
+		// 해처리 5기 이상 + 히드라·럴커 12기 이상 갖춰지면 메인 모드로 전환
 		int hydra_lurker_total = training_manager.unit_count(UnitTypes::Zerg_Hydralisk) + training_manager.unit_count(UnitTypes::Zerg_Lurker);
-		if (hatch_count >= 5 && hydra_lurker_total >= 12) {
+		if (hatch_planned >= 5 && hydra_lurker_total >= 12) {
 			mode_ = Mode::Main_HydraLurkerLing;
 			return;
 		}
