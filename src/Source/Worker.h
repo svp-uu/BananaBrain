@@ -396,6 +396,7 @@ public:
 	Position initial_scout_death_position() const { return initial_scout_death_position_; }
 	int limit_refinery_workers() const { return limit_refinery_workers_; }
 	void set_limit_refinery_workers(int limit_refinery_workers) { limit_refinery_workers_ = limit_refinery_workers; }
+	void release_refinery_workers();
 	bool force_refinery_workers() const { return force_refinery_workers_; }
 	void set_force_refinery_workers(bool force_refinery_workers) { force_refinery_workers_ = force_refinery_workers; }
 	int lost_worker_count() const { return lost_worker_count_; }

@@ -2519,7 +2519,7 @@ void ZergStrategy::opening_ZvU_9poolspeed()
 		
 		if (supply >= 9) building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Spawning_Pool, 1);
 		if (has_pool) {
-			building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Extractor, 1);
+			if (drones >= 12) building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Extractor, 1);
 			
 			// up to 3 sunken colonies
 			if (opening_sunkens_placed_ < 3 && (opening_sunkens_placed_ == -1 || Broodwar->getFrameCount() % 50 == 0)) {
@@ -2530,7 +2530,14 @@ void ZergStrategy::opening_ZvU_9poolspeed()
 				building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Sunken_Colony, opening_sunkens_placed_, true);
 			}
 		}
-		if (building_manager.building_exists(UnitTypes::Zerg_Extractor)) worker_manager.set_force_refinery_workers(true);
+		// keep gas between 150 and 250 so that drones stay on minerals
+		int gas = Broodwar->self()->gas();
+		if (gas >= 250) {
+			worker_manager.set_limit_refinery_workers(0);
+			worker_manager.release_refinery_workers();
+		} else if (gas < 150 && building_manager.building_exists(UnitTypes::Zerg_Extractor)) {
+			worker_manager.set_force_refinery_workers(true);
+		}
 		
 		// one extra hatchery at a time, only when affordable without starving drones
 		if (has_pool && (drones >= 11 || minerals >= 400)) {
@@ -2540,7 +2547,7 @@ void ZergStrategy::opening_ZvU_9poolspeed()
 			building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Hatchery, 3);
 		}
 		
-		if (has_pool && drones >= 13) building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Hydralisk_Den, 1);
+		if (has_pool && drones >= 12) building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Hydralisk_Den, 1);
 		if (has_den) {
 			if (!building_manager.building_exists(UnitTypes::Zerg_Lair)) {
 				building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Lair, 1);
@@ -2556,7 +2563,7 @@ void ZergStrategy::opening_ZvU_9poolspeed()
 			training_manager.larva_train_distribution().set(UnitTypes::Zerg_Overlord, 1.0);
 		} else if (drones < 11) {
 			training_manager.larva_train_distribution().set(UnitTypes::Zerg_Drone, 1.0);
-		} else if (has_pool && lings < 8) {
+		} else if (has_pool && (lings < 12 || (drones >= 11 && lings < 24 && opening_is_more_zerglings_needed()))) {
 			training_manager.larva_train_distribution().set(UnitTypes::Zerg_Zergling, 1.0);
 		} else if (drones < 14) {
 			training_manager.larva_train_distribution().set(UnitTypes::Zerg_Drone, 1.0);

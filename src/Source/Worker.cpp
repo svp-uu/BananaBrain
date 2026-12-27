@@ -1675,6 +1675,15 @@ void WorkerManager::defend_cannon_rush()
 	}
 }
 
+void WorkerManager::release_refinery_workers()
+{
+	for (auto& entry : worker_map_) {
+		Worker& worker = entry.second;
+		Unit target = worker.order()->gather_target();
+		if (target != nullptr && target->getType().isRefinery()) worker.idle();
+	}
+}
+
 bool WorkerManager::assign_worker_to_gas()
 {
 	if (limit_refinery_workers_ >= 0 && worker_allocation_.count_refinery_workers() >= limit_refinery_workers_) return false;
