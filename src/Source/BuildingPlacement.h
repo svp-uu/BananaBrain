@@ -25,6 +25,7 @@ public:
 	bool calculate_forge_fast_expand_position();
 	int calculate_defense_creep_colony_positions(const BWEM::Base* base,int count_requested);
 	bool calculate_macro_hatch_position(const BWEM::Base* base);
+	int calculate_entrance_creep_colony_positions(const BWEM::Base* base,int count_requested);
 	std::vector<TilePosition>& specific_positions_for_type(UnitType type) { return specific_positions_[type]; }
 	bool calculate_tvz_wall_position(bool require_placable_machine_shop=false);
 	bool calculate_tvp_wall_position(bool require_placable_machine_shop=false);

@@ -1674,6 +1674,53 @@ int BuildingPlacementManager::calculate_defense_creep_colony_positions(const BWE
 	return count_placed;
 }
 
+int BuildingPlacementManager::calculate_entrance_creep_colony_positions(const BWEM::Base* base,int count_requested)
+{
+	std::set<const BWEM::Area*> component_areas = base_state.connected_areas(base->GetArea(), base_state.controlled_and_planned_areas());
+	Border border(component_areas);
+	const BWEM::ChokePoint* chokepoint = border.largest_chokepoint_with_area(base->GetArea());
+	if (chokepoint == nullptr) return 0;
+	Position choke_center = chokepoint_center(chokepoint);
+	
+	std::set<const BWEM::Area*> base_area_set;
+	base_area_set.insert(base->GetArea());
+	
+	TileGrid<bool> blocked;
+	insert_unbuildable_nonarea_locations(blocked, base_area_set);
+	insert_building_locations(blocked);
+	insert_padded_resource_locations(blocked);
+	insert_base_locations(blocked);
+	
+	std::vector<std::pair<int,TilePosition>> candidates;
+	for (int y = 0; y + 1 < Broodwar->mapHeight(); y++) {
+		for (int x = 0; x + 1 < Broodwar->mapWidth(); x++) {
+			TilePosition tile_position(x, y);
+			if (!Broodwar->hasCreep(tile_position) || !Broodwar->hasCreep(tile_position + TilePosition(1, 0)) ||
+				!Broodwar->hasCreep(tile_position + TilePosition(0, 1)) || !Broodwar->hasCreep(tile_position + TilePosition(1, 1))) continue;
+			if (!rectangle_buildable_for_building_with_clearance(tile_position, UnitTypes::Zerg_Creep_Colony, blocked, 0)) continue;
+			int distance = center_position_for(UnitTypes::Zerg_Creep_Colony, tile_position).getApproxDistance(choke_center);
+			if (distance >= 96 && distance <= 448) candidates.emplace_back(distance, tile_position);
+		}
+	}
+	std::sort(candidates.begin(), candidates.end());
+	
+	TileGrid<bool> building_blocked;
+	insert_building_locations(building_blocked);
+	insert_base_locations(building_blocked);
+	
+	int count_placed = 0;
+	for (auto& candidate : candidates) {
+		if (count_placed >= count_requested) break;
+		if (test_building_location(building_blocked, blocked, UnitTypes::Zerg_Creep_Colony, candidate.second)) {
+			specific_positions_[UnitTypes::Zerg_Creep_Colony].push_back(candidate.second);
+			insert_building_location(blocked, UnitTypes::Zerg_Creep_Colony, candidate.second);
+			insert_building_location(building_blocked, UnitTypes::Zerg_Creep_Colony, candidate.second);
+			count_placed++;
+		}
+	}
+	return count_placed;
+}
+
 bool BuildingPlacementManager::calculate_macro_hatch_position(const BWEM::Base* base)
 {
 	std::set<const BWEM::Area*> component_areas = base_state.connected_areas(base->GetArea(), base_state.controlled_and_planned_areas());

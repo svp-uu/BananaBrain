@@ -2518,33 +2518,57 @@ void ZergStrategy::opening_ZvU_9poolspeed()
 		if (training_manager.unit_count(UnitTypes::Zerg_Overlord) >= 2) training_manager.set_automatic_supply(true);
 		
 		if (supply >= 9) building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Spawning_Pool, 1);
-		if (has_pool) {
-			if (drones >= 12) building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Extractor, 1);
-			
-			// up to 3 sunken colonies
-			if (opening_sunkens_placed_ < 3 && (opening_sunkens_placed_ == -1 || Broodwar->getFrameCount() % 50 == 0)) {
-				int placed = std::max(0, opening_sunkens_placed_);
-				opening_sunkens_placed_ = placed + place_defense_creep_colonies(base_state.start_base(), 3 - placed);
-			}
-			if (opening_sunkens_placed_ > 0) {
-				building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Sunken_Colony, opening_sunkens_placed_, true);
-			}
-		}
-		// keep gas between 150 and 250 so that drones stay on minerals
-		int gas = Broodwar->self()->gas();
-		if (gas >= 250) {
-			worker_manager.set_limit_refinery_workers(0);
-			worker_manager.release_refinery_workers();
-		} else if (gas < 150 && building_manager.building_exists(UnitTypes::Zerg_Extractor)) {
-			worker_manager.set_force_refinery_workers(true);
+		if (has_pool && drones >= 12) building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Extractor, 1);
+		
+		int hatcheries = building_manager.building_count_including_planned(UnitTypes::Zerg_Hatchery);
+		int lairs_and_hives = (building_manager.building_count_including_planned(UnitTypes::Zerg_Lair) +
+							   building_manager.building_count_including_planned(UnitTypes::Zerg_Hive));
+		int total_hatcheries = hatcheries + lairs_and_hives;
+		int completed_hatcheries = 0;
+		for (auto& unit : Broodwar->self()->getUnits()) {
+			UnitType type = unit->getType();
+			if ((type == UnitTypes::Zerg_Hatchery && unit->isCompleted()) ||
+				type == UnitTypes::Zerg_Lair || type == UnitTypes::Zerg_Hive) completed_hatcheries++;
 		}
 		
-		// one extra hatchery at a time, only when affordable without starving drones
-		if (has_pool && (drones >= 11 || minerals >= 400)) {
-			building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Hatchery, 2);
+		// 1) hatchery at the entrance
+		if (has_pool && drones >= 11 && total_hatcheries < 2) {
+			if (!opening_macro_hatch_placed) {
+				building_placement_manager.calculate_macro_hatch_position(base_state.start_base());
+				opening_macro_hatch_placed = true;
+			}
+			building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Hatchery, 2 - lairs_and_hives, true);
 		}
-		if (done_or_in_progress(TechTypes::Lurker_Aspect) && minerals >= 350) {
-			building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Hatchery, 3);
+		
+		// 2) five sunken colonies next to it, once it gives creep
+		if (has_pool && completed_hatcheries >= 2) {
+			if (opening_sunkens_placed_ < 5 && (opening_sunkens_placed_ == -1 || Broodwar->getFrameCount() % 50 == 0)) {
+				int placed = std::max(0, opening_sunkens_placed_);
+				int count = building_placement_manager.calculate_entrance_creep_colony_positions(base_state.start_base(), 5 - placed);
+				// fall back to the usual positions if the entrance has no room
+				if (count == 0 && Broodwar->getFrameCount() > 24 * 60 * 5) {
+					count = place_defense_creep_colonies(base_state.start_base(), 5 - placed);
+				}
+				opening_sunkens_placed_ = placed + count;
+			}
+		}
+		if (opening_sunkens_placed_ > 0) {
+			building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Sunken_Colony, opening_sunkens_placed_, true);
+		}
+		bool sunkens_done = (building_manager.building_count_including_planned(UnitTypes::Zerg_Sunken_Colony) >= 5 ||
+							 Broodwar->getFrameCount() > 24 * 60 * 7);
+		
+		// spare minerals: up to 5 hatcheries
+		if (sunkens_done && minerals >= 400 && total_hatcheries < 5) {
+			building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Hatchery, total_hatcheries + 1 - lairs_and_hives);
+		}
+		
+		// save gas only while there are few hatcheries
+		if (total_hatcheries < 3 && Broodwar->self()->gas() >= 250) {
+			worker_manager.set_limit_refinery_workers(0);
+			worker_manager.release_refinery_workers();
+		} else if (building_manager.building_exists(UnitTypes::Zerg_Extractor)) {
+			worker_manager.set_force_refinery_workers(true);
 		}
 		
 		if (has_pool && drones >= 12) building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Hydralisk_Den, 1);
@@ -2563,21 +2587,25 @@ void ZergStrategy::opening_ZvU_9poolspeed()
 			training_manager.larva_train_distribution().set(UnitTypes::Zerg_Overlord, 1.0);
 		} else if (drones < 11) {
 			training_manager.larva_train_distribution().set(UnitTypes::Zerg_Drone, 1.0);
-		} else if (has_pool && (lings < 12 || (drones >= 11 && lings < 24 && opening_is_more_zerglings_needed()))) {
+		} else if (has_pool && lings < 6) {
 			training_manager.larva_train_distribution().set(UnitTypes::Zerg_Zergling, 1.0);
-		} else if (drones < 14) {
+		} else if (!sunkens_done) {
+			// no more zerglings until the sunkens are up, drones only
 			training_manager.larva_train_distribution().set(UnitTypes::Zerg_Drone, 1.0);
-		} else if (has_den && hydras < 8) {
-			training_manager.larva_train_distribution().set(UnitTypes::Zerg_Hydralisk, 1.0);
-		} else if (drones < 22) {
-			training_manager.larva_train_distribution().set(UnitTypes::Zerg_Drone, 1.0);
-		} else if (has_den) {
-			training_manager.larva_train_distribution().set(UnitTypes::Zerg_Hydralisk, 1.0);
 		} else {
-			training_manager.larva_train_distribution().set(UnitTypes::Zerg_Zergling, 1.0);
+			// drones keep coming alongside the army
+			UnitType army_type = UnitTypes::Zerg_Zergling;
+			if (has_den && !(lings < 12)) army_type = UnitTypes::Zerg_Hydralisk;
+			if (drones < 30) {
+				double drone_share = opening_is_more_zerglings_needed() ? 0.3 : 0.5;
+				training_manager.larva_train_distribution().set(UnitTypes::Zerg_Drone, drone_share);
+				training_manager.larva_train_distribution().set(army_type, 1.0 - drone_share);
+			} else {
+				training_manager.larva_train_distribution().set(army_type, 1.0);
+			}
 		}
 		
-		if (Broodwar->self()->hasResearched(TechTypes::Lurker_Aspect) && drones >= 18) {
+		if (Broodwar->self()->hasResearched(TechTypes::Lurker_Aspect) && drones >= 18 && sunkens_done) {
 			mode_ = Mode::Main_HydraLurkerLing;
 		}
 		return;
@@ -3582,6 +3610,14 @@ void ZergStrategy::mode_main_muta_hydra_lurker_ling(bool mutalisk_harass)
 	bool multi_enemy = (Broodwar->allies().size() == 0 && Broodwar->enemies().size() >= 3 &&
 		Broodwar->getGameType() != GameTypes::Free_For_All && Broodwar->getGameType() != GameTypes::Team_Free_For_All);
 	if (multi_enemy && lurker_available) training_manager.set_requested_lurker_count(8);
+	if (multi_enemy && Broodwar->self()->minerals() >= 400) {
+		int lairs_and_hives = (building_manager.building_count_including_planned(UnitTypes::Zerg_Lair) +
+							   building_manager.building_count_including_planned(UnitTypes::Zerg_Hive));
+		int total_hatcheries = lairs_and_hives + building_manager.building_count_including_planned(UnitTypes::Zerg_Hatchery);
+		if (total_hatcheries < 5) {
+			building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Hatchery, total_hatcheries + 1 - lairs_and_hives);
+		}
+	}
 	
 	if (!building_manager.building_exists(UnitTypes::Zerg_Spawning_Pool)) {
 		building_manager.set_requested_building_count_at_least(UnitTypes::Zerg_Spawning_Pool, 1);

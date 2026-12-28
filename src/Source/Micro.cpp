@@ -636,17 +636,46 @@ void MicroManager::apply_overlord_orders()
 	remove_missing_keys(overlord_state_, overlords_);
 	bool allow_wait_in_base = allow_overlord_wait_in_base();
 	
+	// Zerg only: no overlord scouting against Terran or 3+ enemies.
+	bool keep_overlords_home = (Broodwar->enemies().size() >= 3);
+	for (auto& enemy : Broodwar->enemies()) {
+		if (enemy->getRace() == Races::Terran) keep_overlords_home = true;
+	}
+	
+	// park two overlords just behind the main entrance
+	Position entrance_position = Positions::None;
+	if (keep_overlords_home && base_state.start_base() != nullptr) {
+		const BWEM::Base* start = base_state.start_base();
+		std::set<const BWEM::Area*> areas = base_state.connected_areas(start->GetArea(), base_state.controlled_and_planned_areas());
+		Border border(areas);
+		const BWEM::ChokePoint* chokepoint = border.largest_chokepoint_with_area(start->GetArea());
+		if (chokepoint != nullptr) {
+			Position choke = chokepoint_center(chokepoint);
+			Position center = start->Center();
+			int distance = choke.getApproxDistance(center);
+			if (distance > 192) entrance_position = choke + (center - choke) * 192 / distance;
+		}
+	}
+	int entrance_overlords = 0;
+	
 	for (auto& special_unit : overlords_) {
 		bool order_issued = false;
 		OverlordState& state = overlord_state_[special_unit];
 		
+		if (keep_overlords_home &&
+			(state.command == OverlordCommand::ScoutMapCenter || state.command == OverlordCommand::InitialScout)) {
+			state.command = OverlordCommand::Default;
+		}
+		
 		if (state.command == OverlordCommand::Default) {
-			if (overlord_scout_map_center_ &&
+			if (!keep_overlords_home &&
+				overlord_scout_map_center_ &&
 				!overlord_scout_map_center_ordered_) {
 				state.command = OverlordCommand::ScoutMapCenter;
 				overlord_scout_map_center_ordered_ = true;
 			}
-			if (state.command == OverlordCommand::Default &&
+			if (!keep_overlords_home &&
+				state.command == OverlordCommand::Default &&
 				combat_estimation.enemy_start_base() == nullptr &&
 				combat_estimation.possible_enemy_start_bases().size() > 1) {
 				std::set<const BWEM::Base*> bases_to_explore = base_state.undiscovered_starting_bases(true);
@@ -683,6 +712,10 @@ void MicroManager::apply_overlord_orders()
 					if (base != nullptr) {
 						position = center_position_for(Broodwar->self()->getRace().getResourceDepot(), base->Location());
 					}
+				}
+				if (entrance_position.isValid() && entrance_overlords < 2) {
+					position = entrance_position;
+					entrance_overlords++;
 				}
 				if (position.isValid()) {
 					order_issued = move_flyer_near_safe(special_unit, position);
